@@ -21,6 +21,8 @@ namespace PowerTracker
                 case "probe": Probe(); return 0;                 // print what this PC can measure
                 case "run": return RunHere(args);                // run <config.json> <seconds> [shutdown|sleep]: tests, with no service
                 case "tray": Application.EnableVisualStyles(); TrayIcon.Run(); return 0; // the icon alone, from any folder
+                case "preview": Preview(args[1]); return 0;      // preview <folder>: a picture of each page of the installer
+                case "claim": Console.WriteLine(Installer.Claim(args[1])); return 0; // claim <relay url>: tests
                 case "fetch": return Fetch(args[1], args[2]);    // fetch <releases url> <version>: tests the download and its checks
                 case "":                                         // the installed copy is the tray icon; any other one is the installer
                     Application.EnableVisualStyles();
@@ -36,6 +38,23 @@ namespace PowerTracker
             Application.EnableVisualStyles();
             Application.Run(new SetupForm());
             return 0;
+        }
+
+        private static void Preview(string folder)
+        {
+            Application.EnableVisualStyles();
+            Codes.Sample = new Codes { Install = "https://relais.example/#code", View = "https://relais.example/s/vue" };
+            foreach (SetupForm.Page page in Enum.GetValues(typeof(SetupForm.Page)))
+                using (var form = new SetupForm(page) { StartPosition = FormStartPosition.Manual, Location = new System.Drawing.Point(-3000, 0), ShowInTaskbar = false })
+                {
+                    form.Show();
+                    Application.DoEvents();
+                    using (var image = new System.Drawing.Bitmap(form.Width, form.Height))
+                    {
+                        form.DrawToBitmap(image, new System.Drawing.Rectangle(0, 0, form.Width, form.Height));
+                        image.Save(System.IO.Path.Combine(folder, page + ".png"));
+                    }
+                }
         }
 
         private static int Update()

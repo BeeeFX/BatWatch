@@ -35,11 +35,12 @@ const version = readFileSync(at("agent", "PowerTracker.csproj"), "utf8").match(/
 run("dotnet", "build", "agent", "-c", "Release", "-o", "agent/bin/out", "--nologo", "-v", "q");
 mkdirSync(at("dist"), { recursive: true });
 // Windows lets a running exe be renamed, not overwritten.
-if (existsSync(at("dist", "PowerTracker.exe"))) renameSync(at("dist", "PowerTracker.exe"), at("agent", "bin", `before-${Date.now()}.exe`));
-copyFileSync(at("agent", "bin", "out", "PowerTracker.exe"), at("dist", "PowerTracker.exe"));
-const sha256 = createHash("sha256").update(readFileSync(at("dist", "PowerTracker.exe"))).digest("hex");
+const setup = at("dist", "PowerTracker-Setup.exe"); // the installer and the program are the same file
+if (existsSync(setup)) renameSync(setup, at("agent", "bin", `before-${Date.now()}.exe`));
+copyFileSync(at("agent", "bin", "out", "PowerTracker.exe"), setup);
+const sha256 = createHash("sha256").update(readFileSync(setup)).digest("hex");
 const signature = sign("sha256", Buffer.from(`PowerTracker ${version} ${sha256}`), key).toString("base64");
 writeFileSync(at("dist", "update.json"), JSON.stringify({ version, sha256, signature }, null, 2) + "\n");
-console.log(`Version ${version} : dist/PowerTracker.exe`);
+console.log(`Version ${version} : dist/PowerTracker-Setup.exe`);
 if (process.argv.includes("--publish"))
-  run("gh", "release", "create", "v" + version, "dist/PowerTracker.exe", "dist/update.json", "--title", "PowerTracker " + version, "--generate-notes");
+  run("gh", "release", "create", "v" + version, "dist/PowerTracker-Setup.exe", "dist/update.json", "--title", "PowerTracker " + version, "--generate-notes");

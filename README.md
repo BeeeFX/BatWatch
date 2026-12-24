@@ -14,19 +14,32 @@ connexion, CPU, RAM, GPU et disques.
 | `widget/` | Le widget iPhone, sans l'adresse du relais |
 | `secrets/` | Créé sur ta machine, jamais publié : code d'installation, adresse lue par le widget, clé qui signe les mises à jour |
 
-## Mettre en place son propre relais
-Il faut Node.js et un compte Cloudflare gratuit.
+## Installer
+### [⬇ Télécharger l'installateur Windows](https://github.com/BeeeFX/PowerTracker/releases/latest/download/PowerTracker-Setup.exe)
 
-    npm install -g wrangler
+Lance `PowerTracker-Setup.exe` : il te guide. L'exe n'est pas signé auprès de Microsoft, donc Windows peut afficher un
+avertissement (« Informations complémentaires », puis « Exécuter quand même »).
+
+<img src="docs/installateur.png" width="430" alt="L'installateur : première installation, ou j'ai déjà un code">
+
+**Première installation.** Il faut Windows 10 ou 11, un iPhone avec iOS 26.4 ou plus et l'app Claude, un compte Cloudflare et un compte
+GitHub (gratuits).
+1. L'installateur ouvre Cloudflare, qui crée ton relais personnel. Garde les choix proposés.
+2. Colle l'adresse de ce relais dans l'installateur. Il s'y relie tout seul.
+3. Copie la demande pour Claude et colle-la dans l'app Claude : elle crée le widget avec ton adresse.
+
+Chacun a son propre relais : personne d'autre ne voit tes PC.
+
+### Ajouter un PC
+Sur un PC déjà installé, ouvre PowerTracker dans le menu Démarrer et clique sur « Copier le code d'installation ». Sur le nouveau,
+lance l'installateur, choisis « J'ai déjà un code » et colle-le. Garde ce code pour toi.
+
+### Sans l'installateur, en ligne de commande
+Avec Node.js, `wrangler` et ce dépôt cloné :
+
     wrangler login
-    node relay/setup.mjs      # met le relais en ligne et crée secrets/
+    node relay/setup.mjs      # met le relais en ligne et crée secrets/, avec le code d'installation
     node widget/fill.mjs      # écrit widget/widget.js avec l'adresse de ce relais
-
-Le widget se publie ensuite depuis Claude, avec `widget.js` et `widget.json`.
-
-## Ajouter un PC
-Télécharger `PowerTracker.exe` depuis les [Releases](https://github.com/BeeeFX/PowerTracker/releases/latest), le lancer,
-et coller le code de `secrets/code-installation.txt`. L'exe n'est pas signé auprès de Microsoft : Windows peut afficher un avertissement.
 
 ## Mises à jour
 Chaque PC cherche une nouvelle version sur GitHub 5 minutes après le démarrage, puis toutes les 6 heures. Il n'installe

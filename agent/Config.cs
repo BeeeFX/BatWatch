@@ -26,6 +26,16 @@ namespace PowerTracker
         public void Save(string path = null) =>
             File.WriteAllText(path ?? DefaultPath, new JavaScriptSerializer().Serialize(this));
 
+        /// <summary>The address of a relay, as copied from the browser.</summary>
+        public static bool TryParseRelay(string text, out string relay)
+        {
+            relay = null;
+            if (!Uri.TryCreate((text ?? "").Trim(), UriKind.Absolute, out var uri)) return false;
+            if (uri.Scheme != "https" && !(uri.Scheme == "http" && uri.IsLoopback)) return false;
+            relay = uri.GetLeftPart(UriPartial.Authority);
+            return true;
+        }
+
         /// <summary>An install code is "https://relay.example/#code".</summary>
         public static bool TryParseInstallCode(string text, out string relay, out string code)
         {

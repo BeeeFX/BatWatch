@@ -20,9 +20,10 @@ namespace PowerTracker
         public static bool IsInstalled => Array.Exists(ServiceController.GetServices(), s => s.ServiceName == TrackerService.Id);
 
         /// <param name="installCode">Null keeps the relay and the key of the existing installation.</param>
-        public static void Install(string name, string installCode)
+        public static void Install(string name, string installCode, bool showIcon)
         {
             Config config;
+            var codes = Codes.Load();
             if (installCode == null)
             {
                 config = Config.Load() ?? throw new InvalidOperationException("Colle le code d'installation.");
@@ -33,13 +34,15 @@ namespace PowerTracker
                 if (!Config.TryParseInstallCode(installCode, out var relay, out var code))
                     throw new InvalidOperationException("Ce code d'installation n'est pas complet. Il commence par https://");
                 var before = Config.Load();
-                config = Enroll(relay, code, name);
+                config = Enroll(relay, code, name, out var view);
+                codes = new Codes { Install = installCode.Trim(), View = view };
                 if (before != null) Leave(before); // else this PC would show twice
             }
 
             StopService();
             PrepareDataFolder();
             config.Save();
+            codes?.Save();
             Directory.CreateDirectory(Folder);
             var me = Process.GetCurrentProcess().MainModule.FileName;
             if (!string.Equals(me, Exe, StringComparison.OrdinalIgnoreCase)) Updater.Replace(path => File.Copy(me, path, true));
@@ -51,9 +54,30 @@ namespace PowerTracker
             Sc($"failure {TrackerService.Id} reset= 86400 actions= restart/10000/restart/60000/restart/300000");
             RegisterUninstall();
             CreateUpdateTask();
-            using (var run = Registry.LocalMachine.CreateSubKey(RunKey)) run.SetValue("PowerTracker", $"\"{Exe}\"");
+            using (var run = Registry.LocalMachine.CreateSubKey(RunKey))
+                if (showIcon) run.SetValue("PowerTracker", $"\"{Exe}\"");
+                else run.DeleteValue("PowerTracker", false);
+            CreateShortcut();
             StartService();
-            ShowTrayIcon();
+            if (showIcon) ShowTrayIcon();
+        }
+
+        public static bool ShowsIcon
+        {
+            get { using (var run = Registry.LocalMachine.OpenSubKey(RunKey)) return run?.GetValue("PowerTracker") != null; }
+        }
+
+        private static string Shortcut => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonPrograms), "PowerTracker.lnk");
+
+        /// <summary>In the Start menu: opens the settings.</summary>
+        private static void CreateShortcut()
+        {
+            dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell"));
+            var link = shell.CreateShortcut(Shortcut);
+            link.TargetPath = Exe;
+            link.Arguments = "setup";
+            link.Description = "Réglages de PowerTracker";
+            link.Save();
         }
 
         /// <summary>Through the desktop's own Explorer, so that the icon has the rights of the person and not ours.</summary>
@@ -93,7 +117,20 @@ namespace PowerTracker
             finally { File.Delete(file); }
         }
 
-        private static Config Enroll(string relay, string code, string name)
+        /// <summary>Takes a relay that was just put online and belongs to nobody yet. Returns its install code.</summary>
+        public static string Claim(string relay)
+        {
+            using (var client = new RelayClient(relay, "none"))
+            {
+                var (status, body) = client.Post("/v1/claim", new { }, 20000);
+                if (status == HttpStatusCode.Conflict) throw new InvalidOperationException("Ce relais est déjà relié. Reviens en arrière et utilise son code d'installation.");
+                if (status != HttpStatusCode.OK || body == null || !(body.TryGetValue("INSTALL_CODE", out var code)))
+                    throw new InvalidOperationException("Cette adresse ne répond pas comme un relais PowerTracker (" + (int)status + "). S'il vient d'être créé, attends une minute et réessaie.");
+                return relay + "/#" + code;
+            }
+        }
+
+        private static Config Enroll(string relay, string code, string name, out string view)
         {
             using (var client = new RelayClient(relay, code))
             {
@@ -101,6 +138,7 @@ namespace PowerTracker
                 if (status == HttpStatusCode.Unauthorized) throw new InvalidOperationException("Le relais refuse ce code d'installation.");
                 if (status != HttpStatusCode.OK || body == null || !(body["key"] is string key))
                     throw new InvalidOperationException("Le relais a répondu une erreur (" + (int)status + ").");
+                view = body.TryGetValue("viewId", out var id) && id is string ? relay + "/s/" + id : null;
                 return new Config { Relay = relay, Key = key, Name = name };
             }
         }
@@ -116,6 +154,7 @@ namespace PowerTracker
             catch (InvalidOperationException) { } // versions before 1.1 had none
             using (var run = Registry.LocalMachine.OpenSubKey(RunKey, true)) run?.DeleteValue("PowerTracker", false);
             Registry.LocalMachine.DeleteSubKeyTree(UninstallKey, false);
+            File.Delete(Shortcut);
         }
 
         /// <summary>

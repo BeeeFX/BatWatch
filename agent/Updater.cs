@@ -36,7 +36,7 @@ namespace PowerTracker
                 if (version <= new Version(than.Major, than.Minor, than.Build)) return null;
                 if (!manifest.TryGetValue("sha256", out var sha) || !manifest.TryGetValue("signature", out var signature) || !IsSigned(text, sha, signature))
                     throw new InvalidDataException("La mise à jour n'est pas signée par la bonne clé.");
-                var exe = http.GetByteArrayAsync($"{releases}/download/v{version}/PowerTracker.exe").GetAwaiter().GetResult();
+                var exe = http.GetByteArrayAsync($"{releases}/download/v{version}/PowerTracker-Setup.exe").GetAwaiter().GetResult();
                 using (var hash = SHA256.Create())
                     if (!string.Equals(BitConverter.ToString(hash.ComputeHash(exe)).Replace("-", ""), sha, StringComparison.OrdinalIgnoreCase))
                         throw new InvalidDataException("Le fichier de mise à jour est abîmé.");

@@ -5,6 +5,10 @@
   "scripts": {
     "test": "node --test",
     "dev": "wrangler dev --port 8799",
-    "deploy": "node setup.mjs"
+    "deploy": "wrangler deploy",
+    "setup": "node setup.mjs"
+  },
+  "devDependencies": {
+    "wrangler": "^4.80.0"
   }
 }
