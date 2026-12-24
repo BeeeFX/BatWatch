@@ -4,7 +4,6 @@ using System.Net;
 using System.Security.AccessControl;
 using System.Security.Principal;
 using System.ServiceProcess;
-using Microsoft.Win32;
 
 namespace BatWatch
 {
@@ -14,19 +13,15 @@ namespace BatWatch
     /// </summary>
     public static class Pairing
     {
-        /// <summary>BatWatch was called PowerTracker up to version 1.2. Its settings are taken over once.</summary>
-        private static readonly string OldFolder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "PowerTracker");
-
         /// <summary>True for any person on this PC, also without the right to read the settings.</summary>
         public static bool IsPaired => File.Exists(Status.FilePath);
-        public static Config Previous => Directory.Exists(OldFolder) ? Config.Load(Path.Combine(OldFolder, "config.json")) : null;
 
         /// <param name="installCode">Null keeps the relay and the key that this PC has.</param>
         /// <param name="choose">Sets the choices of the person. Null keeps them.</param>
         public static void Save(string name, string installCode, Action<Config> choose = null)
         {
-            var before = Config.Load() ?? Previous;
-            var codes = Codes.Load();
+            var before = Config.Load() ?? PowerTracker.Settings;
+            var codes = Codes.Load() ?? PowerTracker.Codes;
             Config config;
             if (installCode == null)
             {
@@ -42,12 +37,13 @@ namespace BatWatch
                 if (before != null) Leave(before); // else this PC would show twice
             }
             choose?.Invoke(config);
+            PowerTracker.Stop(); // both would report with the same key
             PrepareFolder();
             config.Save();
             codes?.Save();
-            RemovePrevious();
             StartMode.WithWindows = config.WithWindows;
             RestartService();
+            PowerTracker.Remove(); // last: its settings are safe with us now
         }
 
         /// <summary>With "start with Windows" off, opening BatWatch is what starts it.</summary>
@@ -55,19 +51,6 @@ namespace BatWatch
         {
             using (var s = new ServiceController(TrackerService.Id))
                 if (s.Status == ServiceControllerStatus.Stopped) s.Start();
-        }
-
-        /// <summary>What PowerTracker, which installed itself, can have left behind.</summary>
-        private static void RemovePrevious()
-        {
-            const string old = "PowerTracker", windows = @"SOFTWARE\Microsoft\Windows\CurrentVersion\";
-            var program = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), old);
-            foreach (var folder in new[] { OldFolder, program })
-                try { if (Directory.Exists(folder)) Directory.Delete(folder, true); }
-                catch (IOException) { } // still running
-                catch (UnauthorizedAccessException) { }
-            using (var run = Registry.LocalMachine.OpenSubKey(windows + "Run", true)) run?.DeleteValue(old, false);
-            Registry.LocalMachine.DeleteSubKeyTree(windows + @"Uninstall\" + old, false);
         }
 
         /// <summary>Takes a relay that was just put online and belongs to nobody yet. Returns its install code.</summary>

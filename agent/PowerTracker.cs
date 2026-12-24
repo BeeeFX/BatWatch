@@ -1,0 +1,71 @@
+using System;
+using System.ComponentModel;
+using System.IO;
+using System.Runtime.InteropServices;
+using System.ServiceProcess;
+using System.Web.Script.Serialization;
+using Microsoft.Win32;
+
+namespace BatWatch
+{
+    /// <summary>The name of BatWatch up to version 1.2. It installed itself, so no MSI removes it: this takes over its settings and does.</summary>
+    public static class PowerTracker
+    {
+        private const string Name = "PowerTracker", Windows = @"SOFTWARE\Microsoft\Windows\CurrentVersion\";
+        private static readonly string Data = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), Name);
+        private static readonly string Program = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), Name);
+        private static readonly string Shortcut = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonPrograms), Name + ".lnk");
+
+        [DllImport("advapi32.dll", SetLastError = true)] private static extern bool DeleteService(IntPtr service);
+
+        public static Config Settings => Config.Load(Path.Combine(Data, "config.json"));
+        public static Codes Codes
+        {
+            get
+            {
+                var file = Path.Combine(Data, "codes.json");
+                return File.Exists(file) ? new JavaScriptSerializer().Deserialize<Codes>(File.ReadAllText(file)) : null;
+            }
+        }
+
+        private static bool HasService => Array.Exists(ServiceController.GetServices(), s => s.ServiceName == Name);
+
+        public static void Stop()
+        {
+            if (!HasService) return;
+            using (var s = new ServiceController(Name))
+            {
+                if (s.Status == ServiceControllerStatus.Stopped) return;
+                s.Stop();
+                s.WaitForStatus(ServiceControllerStatus.Stopped, TimeSpan.FromSeconds(20));
+            }
+        }
+
+        public static void Remove()
+        {
+            if (HasService)
+                using (var s = new ServiceController(Name))
+                using (var handle = s.ServiceHandle)
+                    if (!DeleteService(handle.DangerousGetHandle())) throw new Win32Exception();
+            RemoveTask();
+            using (var run = Registry.LocalMachine.OpenSubKey(Windows + "Run", true)) run?.DeleteValue(Name, false);
+            Registry.LocalMachine.DeleteSubKeyTree(Windows + @"Uninstall\" + Name, false);
+            File.Delete(Shortcut);
+            foreach (var folder in new[] { Data, Program })
+                // Its icon by the clock leaves a few seconds after its program is gone, so the exe goes at the next try or stays unused.
+                try { if (Directory.Exists(folder)) Directory.Delete(folder, true); }
+                catch (IOException) { }
+                catch (UnauthorizedAccessException) { }
+        }
+
+        private static void RemoveTask()
+        {
+            var type = Type.GetTypeFromProgID("Schedule.Service");
+            if (type == null) return;
+            dynamic scheduler = Activator.CreateInstance(type);
+            scheduler.Connect();
+            try { scheduler.GetFolder(@"\").DeleteTask(Name + " Update", 0); }
+            catch (IOException) { } // there is none
+        }
+    }
+}

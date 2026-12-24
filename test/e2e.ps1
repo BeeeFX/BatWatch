@@ -80,6 +80,23 @@ Check 'settings are gone' (-not (Test-Path $data))
 Check 'shortcut is gone' (-not (Test-Path $shortcut))
 Check 'PC left the widget' (@((Invoke-RestMethod $view).pcs).Count -eq 0)
 
+'Take over PowerTracker'
+$old = "$env:ProgramFiles\PowerTracker"; $oldData = "$env:ProgramData\PowerTracker"
+Check 'MSI installs again' ((Msi '/i' $first) -eq 0)
+New-Item -ItemType Directory $old, $oldData | Out-Null; Copy-Item $exe "$old\PowerTracker.exe"
+$key = (Invoke-RestMethod "$relay/v1/enroll" -Method Post -Headers @{ Authorization = "Bearer $($code -replace '^.*#')" } -Body '{"name":"Old"}').key
+[IO.File]::WriteAllText("$oldData\config.json", (@{ Relay = $relay; Key = $key; Name = 'Old' } | ConvertTo-Json -Compress))
+New-Service PowerTracker "`"$old\PowerTracker.exe`" service" -StartupType Automatic | Out-Null; Start-Service PowerTracker
+Register-ScheduledTask 'PowerTracker Update' -Action (New-ScheduledTaskAction "$old\PowerTracker.exe" 'update') -User SYSTEM | Out-Null
+Set-ItemProperty $run PowerTracker "$old\PowerTracker.exe"
+& $exe pair 'Old, renamed' | Out-Host
+Check 'same PC, new name, no double' (Wait-For { $all = @((Invoke-RestMethod $view).pcs); $all.Count -eq 1 -and $all[0].name -eq 'Old, renamed' -and $all[0].state -eq 'on' })
+Check 'old service is gone' (Wait-For { $null -eq (Get-Service PowerTracker -ErrorAction SilentlyContinue) } 15)
+Check 'old task is gone' ($null -eq (Get-ScheduledTask 'PowerTracker Update' -ErrorAction SilentlyContinue))
+Check 'old start entry is gone' ($null -eq (Get-ItemProperty $run).PowerTracker)
+Check 'old folders are gone' (-not (Test-Path $old) -and -not (Test-Path $oldData))
+Check 'MSI uninstalls again' ((Msi '/x' $first) -eq 0)
+
 'Defender, after all that'
 Start-Sleep 20
 $found = @(Get-MpThreatDetection -ErrorAction SilentlyContinue)

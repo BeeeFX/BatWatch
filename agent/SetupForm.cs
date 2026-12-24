@@ -60,7 +60,7 @@ namespace BatWatch
             Show(first);
         }
 
-        private static Config CurrentConfig => Config.Load() ?? Pairing.Previous;
+        private static Config CurrentConfig => Config.Load() ?? PowerTracker.Settings;
 
         private Control Header()
         {

@@ -23,7 +23,7 @@ namespace BatWatch
                 case "run": return RunHere(args);                // run <config.json> <seconds> [shutdown|sleep]: tests, with no service
                 case "tray": TrayIcon.Run(); return 0; // the icon alone, from any folder
                 case "preview": Preview(args[1]); return 0;      // preview <folder>: a picture of each page of the installer
-                case "pair": Pairing.Save(args[1], args[2]); return 0;                 // pair <name> <install code>: with no window, for tests and scripts
+                case "pair": Pairing.Save(args[1], args.Length > 2 ? args[2] : null); return 0; // pair <name> [install code]: with no window, for tests and scripts
                 case "claim": Console.WriteLine(Pairing.Claim(args[1])); return 0; // claim <relay url>: tests
                 case "icon": Icons(args[1]); return 0;           // icon <folder>: the pictures for app.ico and the 3 states
                 case "fetch": return Fetch(args[1], args[2]);    // fetch <releases url> <version>: tests the download and its checks
