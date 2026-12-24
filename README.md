@@ -1,4 +1,6 @@
-# PowerTracker
+<img src="docs/icone.png" width="96" alt="">
+
+# BatWatch
 
 Voir depuis un widget Claude sur iPhone si mes PC Windows sont allumés et en ligne : depuis quand, qualité de la
 connexion, CPU, RAM, GPU et disques.
@@ -15,9 +17,9 @@ connexion, CPU, RAM, GPU et disques.
 | `secrets/` | Créé sur ta machine, jamais publié : code d'installation, adresse lue par le widget, clé qui signe les mises à jour |
 
 ## Installer
-### [⬇ Télécharger l'installateur Windows](https://github.com/BeeeFX/PowerTracker/releases/latest/download/PowerTracker-Setup.exe)
+### [⬇ Télécharger l'installateur Windows](https://github.com/BeeeFX/BatWatch/releases/latest/download/BatWatch-Setup.exe)
 
-Lance `PowerTracker-Setup.exe` : il te guide. L'exe n'est pas signé auprès de Microsoft, donc Windows peut afficher un
+Lance `BatWatch-Setup.exe` : il te guide. L'exe n'est pas signé auprès de Microsoft, donc Windows peut afficher un
 avertissement (« Informations complémentaires », puis « Exécuter quand même »).
 
 <img src="docs/installateur.png" width="430" alt="L'installateur : première installation, ou j'ai déjà un code">
@@ -31,7 +33,7 @@ GitHub (gratuits).
 Chacun a son propre relais : personne d'autre ne voit tes PC.
 
 ### Ajouter un PC
-Sur un PC déjà installé, ouvre PowerTracker dans le menu Démarrer et clique sur « Copier le code d'installation ». Sur le nouveau,
+Sur un PC déjà installé, ouvre BatWatch dans le menu Démarrer et clique sur « Copier le code d'installation ». Sur le nouveau,
 lance l'installateur, choisis « J'ai déjà un code » et colle-le. Garde ce code pour toi.
 
 ### Sans l'installateur, en ligne de commande
@@ -42,10 +44,12 @@ Avec Node.js, `wrangler` et ce dépôt cloné :
     node widget/fill.mjs      # écrit widget/widget.js avec l'adresse de ce relais
 
 ## Mises à jour
+BatWatch s'appelait PowerTracker jusqu'à la version 1.2 : l'installateur reprend ses réglages et le remplace.
+
 Chaque PC cherche une nouvelle version sur GitHub 5 minutes après le démarrage, puis toutes les 6 heures. Il n'installe
 qu'une version signée par la clé de `secrets/update-key.pem`. Si la nouvelle version ne démarre pas, l'ancienne est remise.
 
-Publier une version : augmenter `<Version>` dans `agent/PowerTracker.csproj`, valider et pousser, puis
+Publier une version : augmenter `<Version>` dans `agent/BatWatch.csproj`, valider et pousser, puis
 
     node release.mjs --publish
 
@@ -58,4 +62,4 @@ Un fork doit changer l'adresse dans `agent/Updater.cs` et créer sa propre clé 
   internet (le PC est resté allumé) ou un arrêt brutal (il a redémarré).
 
 ## Tests
-`cd relay && npm test` vérifie ces règles. `PowerTracker.exe probe | more` affiche ce que le PC sait mesurer.
+`cd relay && npm test` vérifie ces règles. `BatWatch.exe probe | more` affiche ce que le PC sait mesurer.

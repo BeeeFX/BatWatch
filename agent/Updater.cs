@@ -9,7 +9,7 @@ using System.Text;
 using System.Threading;
 using System.Web.Script.Serialization;
 
-namespace PowerTracker
+namespace BatWatch
 {
     /// <summary>
     /// Brings this PC to the newest version on GitHub. A scheduled task runs it as SYSTEM, since the service itself
@@ -17,7 +17,7 @@ namespace PowerTracker
     /// </summary>
     public static class Updater
     {
-        private const string Releases = "https://github.com/BeeeFX/PowerTracker/releases";
+        private const string Releases = "https://github.com/BeeeFX/BatWatch/releases";
         private const int MaxBytes = 20 * 1024 * 1024;
         private static readonly string SkipPath = Path.Combine(Config.Folder, "skip.txt");
 
@@ -28,7 +28,7 @@ namespace PowerTracker
         {
             using (var http = new HttpClient { Timeout = TimeSpan.FromMinutes(2), MaxResponseContentBufferSize = MaxBytes })
             {
-                http.DefaultRequestHeaders.UserAgent.ParseAdd("PowerTracker");
+                http.DefaultRequestHeaders.UserAgent.ParseAdd("BatWatch");
                 var manifest = new JavaScriptSerializer().Deserialize<Dictionary<string, string>>(
                     http.GetStringAsync(releases + "/latest/download/update.json").GetAwaiter().GetResult());
                 if (!manifest.TryGetValue("version", out var text) || !Version.TryParse(text, out var version) || version.Build < 0)
@@ -36,7 +36,7 @@ namespace PowerTracker
                 if (version <= new Version(than.Major, than.Minor, than.Build)) return null;
                 if (!manifest.TryGetValue("sha256", out var sha) || !manifest.TryGetValue("signature", out var signature) || !IsSigned(text, sha, signature))
                     throw new InvalidDataException("La mise à jour n'est pas signée par la bonne clé.");
-                var exe = http.GetByteArrayAsync($"{releases}/download/v{version}/PowerTracker-Setup.exe").GetAwaiter().GetResult();
+                var exe = http.GetByteArrayAsync($"{releases}/download/v{version}/BatWatch-Setup.exe").GetAwaiter().GetResult();
                 using (var hash = SHA256.Create())
                     if (!string.Equals(BitConverter.ToString(hash.ComputeHash(exe)).Replace("-", ""), sha, StringComparison.OrdinalIgnoreCase))
                         throw new InvalidDataException("Le fichier de mise à jour est abîmé.");
@@ -49,7 +49,7 @@ namespace PowerTracker
             using (var rsa = RSA.Create())
             {
                 rsa.ImportParameters(new RSAParameters { Modulus = Convert.FromBase64String(UpdateKey.Modulus), Exponent = Convert.FromBase64String(UpdateKey.Exponent) });
-                try { return rsa.VerifyData(Encoding.UTF8.GetBytes($"PowerTracker {version} {sha256}"), Convert.FromBase64String(signature), HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1); }
+                try { return rsa.VerifyData(Encoding.UTF8.GetBytes($"BatWatch {version} {sha256}"), Convert.FromBase64String(signature), HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1); }
                 catch (FormatException) { return false; }
             }
         }
@@ -60,12 +60,12 @@ namespace PowerTracker
         {
             DeleteOldFiles();
             var found = Fetch(Current);
-            if (found == null) return "PowerTracker " + Current.ToString(3) + " est à jour.";
+            if (found == null) return "BatWatch " + Current.ToString(3) + " est à jour.";
             var (version, exe) = found.Value;
             if (!asked && File.Exists(SkipPath) && File.ReadAllText(SkipPath) == version.ToString()) return "La version " + version + " n'a pas démarré sur ce PC.";
 
             var before = Replace(path => File.WriteAllBytes(path, exe));
-            if (Restart(version)) return "PowerTracker " + version + " est installé.";
+            if (Restart(version)) return "BatWatch " + version + " est installé.";
             // The new version does not report: put the old one back, and leave this version alone from now on.
             File.WriteAllText(SkipPath, version.ToString());
             Installer.StopService();

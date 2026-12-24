@@ -1,4 +1,4 @@
-namespace PowerTracker
+namespace BatWatch
 {
     /// <summary>Written by release.mjs: the public half of the key that signs updates.</summary>
     internal static class UpdateKey

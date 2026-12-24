@@ -2,7 +2,7 @@ using System;
 using System.IO;
 using System.Web.Script.Serialization;
 
-namespace PowerTracker
+namespace BatWatch
 {
     /// <summary>What the service did last. It writes this file for the tray icon and the window: no secret in it.</summary>
     public sealed class Status

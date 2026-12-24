@@ -7,7 +7,7 @@ using System.Threading;
 using System.Web.Script.Serialization;
 using System.Windows.Forms;
 
-namespace PowerTracker
+namespace BatWatch
 {
     internal static class Program
     {
@@ -23,6 +23,7 @@ namespace PowerTracker
                 case "tray": Application.EnableVisualStyles(); TrayIcon.Run(); return 0; // the icon alone, from any folder
                 case "preview": Preview(args[1]); return 0;      // preview <folder>: a picture of each page of the installer
                 case "claim": Console.WriteLine(Installer.Claim(args[1])); return 0; // claim <relay url>: tests
+                case "icon": Icons(args[1]); return 0;           // icon <folder>: the pictures for app.ico and the 3 states
                 case "fetch": return Fetch(args[1], args[2]);    // fetch <releases url> <version>: tests the download and its checks
                 case "":                                         // the installed copy is the tray icon; any other one is the installer
                     Application.EnableVisualStyles();
@@ -38,6 +39,15 @@ namespace PowerTracker
             Application.EnableVisualStyles();
             Application.Run(new SetupForm());
             return 0;
+        }
+
+        private static void Icons(string folder)
+        {
+            foreach (var size in new[] { 16, 20, 24, 32, 48, 64, 256 })
+                using (var image = Mark.Draw(size, Mark.Good, plate: true)) image.Save(System.IO.Path.Combine(folder, "app" + size + ".png"));
+            foreach (var (name, color) in new[] { ("good", Mark.Good), ("bad", Mark.Bad), ("off", Mark.Off) })
+                foreach (var size in new[] { 16, 24, 32 })
+                    using (var image = Mark.Draw(size, color, plate: false)) image.Save(System.IO.Path.Combine(folder, name + size + ".png"));
         }
 
         private static void Preview(string folder)

@@ -3,7 +3,7 @@ using System.Net;
 using System.Threading;
 using System.Windows.Forms;
 
-namespace PowerTracker
+namespace BatWatch
 {
     /// <summary>The work of the service: measure, report each minute, and say so before the PC goes down.</summary>
     public sealed class Tracker : IDisposable

@@ -4,15 +4,15 @@ using System.Drawing;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 
-namespace PowerTracker
+namespace BatWatch
 {
     /// <summary>The installer, and the settings once installed: one window, one page at a time.</summary>
     public sealed class SetupForm : Form
     {
         public enum Page { Start, Relay, Welcome, Working, Done, Manage, Removed }
 
-        private const string Help = "https://github.com/BeeeFX/PowerTracker#ajouter-un-pc";
-        private const string Deploy = "https://deploy.workers.cloudflare.com/?url=https://github.com/BeeeFX/PowerTracker/tree/main/relay";
+        private const string Help = "https://github.com/BeeeFX/BatWatch#ajouter-un-pc";
+        private const string Deploy = "https://deploy.workers.cloudflare.com/?url=https://github.com/BeeeFX/BatWatch/tree/main/relay";
         private static readonly Color Graphite = Color.FromArgb(0x24, 0x26, 0x2B), Quiet = Color.FromArgb(0x5C, 0x60, 0x6A), Good = Color.FromArgb(0x15, 0x80, 0x3D);
 
         private readonly TableLayoutPanel body = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, Padding = new Padding(24, 16, 24, 8), AutoScroll = false };
@@ -26,11 +26,11 @@ namespace PowerTracker
         private readonly Timer timer = new Timer { Interval = 1000 };
         private Page page;
 
-        public SetupForm() : this(Installer.IsInstalled ? Page.Manage : Page.Start) { }
+        public SetupForm() : this(Installer.IsInstalled || Legacy.IsInstalled ? Page.Manage : Page.Start) { }
 
         public SetupForm(Page first)
         {
-            Text = "Installation de PowerTracker";
+            Text = "Installation de BatWatch";
             Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
             Font = new Font("Segoe UI", 10f);
             AutoScaleDimensions = new SizeF(96, 96);
@@ -44,7 +44,7 @@ namespace PowerTracker
             Controls.Add(body);
             Controls.Add(footer);
             Controls.Add(Header());
-            name.Text = Config.Load()?.Name ?? Environment.MachineName;
+            name.Text = CurrentConfig?.Name ?? Environment.MachineName;
             showIcon.Checked = !Installer.IsInstalled || Installer.ShowsIcon || Status.Load() == null; // before 1.1 there was no icon
             timer.Tick += (s, e) => ShowLive();
             timer.Start();
@@ -53,12 +53,14 @@ namespace PowerTracker
             Show(first);
         }
 
+        private static Config CurrentConfig => Config.Load() ?? Legacy.LoadConfig();
+
         private Control Header()
         {
             var band = new Panel { Dock = DockStyle.Top, Height = 92, BackColor = Graphite };
             var logo = new PictureBox { Image = new Icon(Icon, 48, 48).ToBitmap(), SizeMode = PictureBoxSizeMode.Zoom, Bounds = new Rectangle(24, 22, 48, 48) };
             band.Controls.Add(logo);
-            band.Controls.Add(new Label { Text = "PowerTracker", ForeColor = Color.White, Font = new Font("Segoe UI Semibold", 16f), AutoSize = true, Location = new Point(84, 16) });
+            band.Controls.Add(new Label { Text = "BatWatch", ForeColor = Color.White, Font = new Font("Segoe UI Semibold", 16f), AutoSize = true, Location = new Point(84, 16) });
             band.Controls.Add(new Label { Text = "Vois depuis ton iPhone si ce PC est allumé", ForeColor = Color.FromArgb(0xC9, 0xCC, 0xD4), AutoSize = true, Location = new Point(86, 50) });
             return band;
         }
@@ -76,7 +78,7 @@ namespace PowerTracker
             {
                 case Page.Start:
                     Add(Title("Bienvenue"));
-                    Add(Paragraph("PowerTracker montre sur un widget iPhone si tes PC sont allumés, depuis quand, et comment ils vont."));
+                    Add(Paragraph("BatWatch montre sur un widget iPhone si tes PC sont allumés, depuis quand, et comment ils vont."));
                     Add(Choice("Première installation", "Je n'ai encore rien. L'installateur m'aide à tout mettre en place, gratuitement.", () => Show(Page.Relay)));
                     Add(Choice("J'ai déjà un code", "Un autre de mes PC est déjà suivi, et j'ajoute celui-ci.", () => Show(Page.Welcome)));
                     Command("Annuler", false, () => Close());
@@ -86,7 +88,7 @@ namespace PowerTracker
                     Add(Paragraph("C'est lui qui répond au widget quand ce PC est éteint. Il est à toi seul, sur ton compte Cloudflare. Il faut un compte Cloudflare et un compte GitHub, gratuits. Garde les choix proposés et attends la fin."));
                     Add(Small("Créer mon relais dans le navigateur", () => Open(Deploy)));
                     Add(Title("2.  Colle son adresse"));
-                    Add(Paragraph("Elle ressemble à https://powertracker.ton-nom.workers.dev"));
+                    Add(Paragraph("Elle ressemble à https://batwatch.ton-nom.workers.dev"));
                     Add(Row(address, "Coller", () => { address.Text = ClipboardText(); message.Text = ""; }));
                     Add(Title("3.  Donne un nom à ce PC"));
                     Add(name);
@@ -119,7 +121,7 @@ namespace PowerTracker
                     AcceptButton = Command("Terminer", true, () => Close());
                     break;
                 case Page.Manage:
-                    Add(Title("PowerTracker " + Updater.Current.ToString(3) + (IsInstalledCopy ? "" : " : prêt à remplacer la version installée")));
+                    Add(Title("BatWatch " + Updater.Current.ToString(3) + (IsInstalledCopy ? "" : Installer.IsInstalled ? " : prêt à remplacer la version installée" : " : prêt à remplacer PowerTracker")));
                     Add(live);
                     Add(Caption("Nom de ce PC sur le widget"));
                     Add(name);
@@ -130,10 +132,10 @@ namespace PowerTracker
                     Add(message);
                     AcceptButton = Command(IsInstalledCopy ? "Enregistrer" : "Mettre à jour", true, Install);
                     if (IsInstalledCopy) Command("Chercher une mise à jour", false, Update);
-                    Command("Désinstaller", false, Uninstall);
+                    if (Installer.IsInstalled) Command("Désinstaller", false, Uninstall);
                     break;
                 case Page.Removed:
-                    Add(Title("PowerTracker est retiré"));
+                    Add(Title("BatWatch est retiré"));
                     Add(Paragraph("Ce PC a disparu du widget, avec son historique."));
                     AcceptButton = Command("Fermer", true, () => Close());
                     break;
@@ -149,7 +151,7 @@ namespace PowerTracker
         {
             if (page != Page.Done && page != Page.Manage) return;
             var s = Status.Load();
-            live.Text = s == null ? "En attente du service…" : s.Line;
+            live.Text = s != null ? s.Line : Installer.IsInstalled || page == Page.Done ? "En attente du service…" : "Le nom et le relais de ce PC sont gardés.";
             live.ForeColor = s != null && s.ok && s.IsFresh ? Good : Quiet;
         }
 
@@ -159,7 +161,7 @@ namespace PowerTracker
             var pc = name.Text.Trim();
             var typed = code.Text.Trim();
             if (pc.Length == 0) { message.Text = "Donne un nom à ce PC."; return; }
-            if (typed.Length == 0 && Config.Load() == null) { message.Text = "Colle ton code d'installation."; return; }
+            if (typed.Length == 0 && CurrentConfig == null) { message.Text = "Colle ton code d'installation."; return; }
             var icon = showIcon.Checked;
             if (await Work(() => Installer.Install(pc, typed.Length == 0 ? null : typed, icon))) { code.Clear(); Show(Page.Done); }
         }
@@ -182,7 +184,7 @@ namespace PowerTracker
 
         private async void Uninstall()
         {
-            if (MessageBox.Show(this, "Retirer PowerTracker de ce PC ? Il disparaîtra aussi du widget, avec son historique.", Text, MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK) return;
+            if (MessageBox.Show(this, "Retirer BatWatch de ce PC ? Il disparaîtra aussi du widget, avec son historique.", Text, MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK) return;
             if (await Work(Installer.Uninstall)) Show(Page.Removed);
         }
 

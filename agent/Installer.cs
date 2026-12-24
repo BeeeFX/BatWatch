@@ -7,15 +7,16 @@ using System.Security.Principal;
 using System.ServiceProcess;
 using Microsoft.Win32;
 
-namespace PowerTracker
+namespace BatWatch
 {
     /// <summary>Puts the service on this PC, or takes it away. Needs administrator rights.</summary>
     public static class Installer
     {
-        public static readonly string Folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "PowerTracker");
-        public static readonly string Exe = Path.Combine(Folder, "PowerTracker.exe");
-        private const string RunKey = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Run", UpdateTask = "PowerTracker Update";
-        private const string UninstallKey = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\PowerTracker";
+        public static readonly string Folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "BatWatch");
+        public static readonly string Exe = Path.Combine(Folder, "BatWatch.exe");
+        public const string RunKey = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Run";
+        private const string UpdateTask = "BatWatch Update";
+        private const string UninstallKey = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\BatWatch";
 
         public static bool IsInstalled => Array.Exists(ServiceController.GetServices(), s => s.ServiceName == TrackerService.Id);
 
@@ -23,22 +24,35 @@ namespace PowerTracker
         public static void Install(string name, string installCode, bool showIcon)
         {
             Config config;
-            var codes = Codes.Load();
+            var codes = Codes.Load() ?? Legacy.LoadCodes();
             if (installCode == null)
             {
-                config = Config.Load() ?? throw new InvalidOperationException("Colle le code d'installation.");
+                config = Config.Load() ?? Legacy.LoadConfig() ?? throw new InvalidOperationException("Colle le code d'installation.");
                 config.Name = name;
             }
             else
             {
                 if (!Config.TryParseInstallCode(installCode, out var relay, out var code))
                     throw new InvalidOperationException("Ce code d'installation n'est pas complet. Il commence par https://");
-                var before = Config.Load();
+                var before = Config.Load() ?? Legacy.LoadConfig();
                 config = Enroll(relay, code, name, out var view);
                 codes = new Codes { Install = installCode.Trim(), View = view };
                 if (before != null) Leave(before); // else this PC would show twice
             }
 
+            Legacy.Stop();
+            try { Put(config, codes, showIcon); }
+            catch when (Legacy.IsInstalled)
+            {
+                StopService(); // never both at once
+                Legacy.Start();
+                throw;
+            }
+            Legacy.Remove();
+        }
+
+        private static void Put(Config config, Codes codes, bool showIcon)
+        {
             StopService();
             PrepareDataFolder();
             config.Save();
@@ -49,14 +63,14 @@ namespace PowerTracker
 
             if (!IsInstalled)
                 // LocalService: a service that talks to the internet needs no power over the PC.
-                Sc($"create {TrackerService.Id} binPath= \"\\\"{Exe}\\\" service\" start= auto obj= \"NT AUTHORITY\\LocalService\" DisplayName= \"PowerTracker\"");
-            Sc($"description {TrackerService.Id} \"Envoie l'état de ce PC (allumé, charge, connexion) à ton relais PowerTracker.\"");
+                Sc($"create {TrackerService.Id} binPath= \"\\\"{Exe}\\\" service\" start= auto obj= \"NT AUTHORITY\\LocalService\" DisplayName= \"BatWatch\"");
+            Sc($"description {TrackerService.Id} \"Envoie l'état de ce PC (allumé, charge, connexion) à ton relais BatWatch.\"");
             Sc($"failure {TrackerService.Id} reset= 86400 actions= restart/10000/restart/60000/restart/300000");
             RegisterUninstall();
             CreateUpdateTask();
             using (var run = Registry.LocalMachine.CreateSubKey(RunKey))
-                if (showIcon) run.SetValue("PowerTracker", $"\"{Exe}\"");
-                else run.DeleteValue("PowerTracker", false);
+                if (showIcon) run.SetValue("BatWatch", $"\"{Exe}\"");
+                else run.DeleteValue("BatWatch", false);
             CreateShortcut();
             StartService();
             if (showIcon) ShowTrayIcon();
@@ -64,10 +78,10 @@ namespace PowerTracker
 
         public static bool ShowsIcon
         {
-            get { using (var run = Registry.LocalMachine.OpenSubKey(RunKey)) return run?.GetValue("PowerTracker") != null; }
+            get { using (var run = Registry.LocalMachine.OpenSubKey(RunKey)) return run?.GetValue("BatWatch") != null; }
         }
 
-        private static string Shortcut => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonPrograms), "PowerTracker.lnk");
+        private static string Shortcut => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonPrograms), "BatWatch.lnk");
 
         /// <summary>In the Start menu: opens the settings.</summary>
         private static void CreateShortcut()
@@ -76,7 +90,7 @@ namespace PowerTracker
             var link = shell.CreateShortcut(Shortcut);
             link.TargetPath = Exe;
             link.Arguments = "setup";
-            link.Description = "Réglages de PowerTracker";
+            link.Description = "Réglages de BatWatch";
             link.Save();
         }
 
@@ -84,9 +98,9 @@ namespace PowerTracker
         private static void ShowTrayIcon() =>
             Process.Start(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe"), $"\"{Exe}\"");
 
-        public static void StartService()
+        public static void StartService(string id = TrackerService.Id)
         {
-            using (var s = new ServiceController(TrackerService.Id))
+            using (var s = new ServiceController(id))
             {
                 s.Start();
                 s.WaitForStatus(ServiceControllerStatus.Running, TimeSpan.FromSeconds(20));
@@ -99,7 +113,7 @@ namespace PowerTracker
             var file = Path.Combine(Config.Folder, "task.xml");
             File.WriteAllText(file, $@"<?xml version=""1.0"" encoding=""UTF-16""?>
 <Task version=""1.2"" xmlns=""http://schemas.microsoft.com/windows/2004/02/mit/task"">
-  <RegistrationInfo><Description>Met PowerTracker à jour.</Description></RegistrationInfo>
+  <RegistrationInfo><Description>Met BatWatch à jour.</Description></RegistrationInfo>
   <Triggers>
     <BootTrigger><Delay>PT5M</Delay></BootTrigger>
     <TimeTrigger><StartBoundary>2026-01-01T00:00:00</StartBoundary><RandomDelay>PT30M</RandomDelay><Repetition><Interval>PT6H</Interval></Repetition></TimeTrigger>
@@ -125,7 +139,7 @@ namespace PowerTracker
                 var (status, body) = client.Post("/v1/claim", new { }, 20000);
                 if (status == HttpStatusCode.Conflict) throw new InvalidOperationException("Ce relais est déjà relié. Reviens en arrière et utilise son code d'installation.");
                 if (status != HttpStatusCode.OK || body == null || !(body.TryGetValue("INSTALL_CODE", out var code)))
-                    throw new InvalidOperationException("Cette adresse ne répond pas comme un relais PowerTracker (" + (int)status + "). S'il vient d'être créé, attends une minute et réessaie.");
+                    throw new InvalidOperationException("Cette adresse ne répond pas comme un relais BatWatch (" + (int)status + "). S'il vient d'être créé, attends une minute et réessaie.");
                 return relay + "/#" + code;
             }
         }
@@ -152,7 +166,7 @@ namespace PowerTracker
             if (Directory.Exists(Config.Folder)) Directory.Delete(Config.Folder, true);
             try { Tool("schtasks.exe", $"/delete /f /tn \"{UpdateTask}\""); }
             catch (InvalidOperationException) { } // versions before 1.1 had none
-            using (var run = Registry.LocalMachine.OpenSubKey(RunKey, true)) run?.DeleteValue("PowerTracker", false);
+            using (var run = Registry.LocalMachine.OpenSubKey(RunKey, true)) run?.DeleteValue("BatWatch", false);
             Registry.LocalMachine.DeleteSubKeyTree(UninstallKey, false);
             File.Delete(Shortcut);
         }
@@ -163,8 +177,13 @@ namespace PowerTracker
         /// </summary>
         public static void RemoveFolderLater()
         {
-            if (Directory.Exists(Folder) && !IsInstalled)
-                Process.Start(new ProcessStartInfo("cmd.exe", $"/c ping -n 12 127.0.0.1 >nul & rmdir /s /q \"{Folder}\"") { CreateNoWindow = true, UseShellExecute = false, WorkingDirectory = Environment.SystemDirectory });
+            if (!IsInstalled) RemoveLater(Folder);
+        }
+
+        public static void RemoveLater(string folder)
+        {
+            if (Directory.Exists(folder))
+                Process.Start(new ProcessStartInfo("cmd.exe", $"/c ping -n 12 127.0.0.1 >nul & rmdir /s /q \"{folder}\"") { CreateNoWindow = true, UseShellExecute = false, WorkingDirectory = Environment.SystemDirectory });
         }
 
         private static void Leave(Config config)
@@ -173,10 +192,10 @@ namespace PowerTracker
             catch (Exception e) when (e is System.Net.Http.HttpRequestException || e is OperationCanceledException) { } // offline: go on all the same
         }
 
-        public static void StopService()
+        public static void StopService(string id = TrackerService.Id)
         {
-            if (!IsInstalled) return;
-            using (var s = new ServiceController(TrackerService.Id))
+            if (!Array.Exists(ServiceController.GetServices(), s => s.ServiceName == id)) return;
+            using (var s = new ServiceController(id))
             {
                 if (s.Status == ServiceControllerStatus.Stopped) return;
                 s.Stop();
@@ -210,9 +229,9 @@ namespace PowerTracker
         {
             using (var k = Registry.LocalMachine.CreateSubKey(UninstallKey))
             {
-                k.SetValue("DisplayName", "PowerTracker");
+                k.SetValue("DisplayName", "BatWatch");
                 k.SetValue("DisplayVersion", typeof(Installer).Assembly.GetName().Version.ToString(3));
-                k.SetValue("Publisher", "PowerTracker");
+                k.SetValue("Publisher", "BatWatch");
                 k.SetValue("InstallLocation", Folder);
                 k.SetValue("DisplayIcon", Exe);
                 k.SetValue("UninstallString", $"\"{Exe}\" setup");
@@ -223,7 +242,7 @@ namespace PowerTracker
 
         private static void Sc(string args) => Tool("sc.exe", args);
 
-        private static void Tool(string exe, string args)
+        public static void Tool(string exe, string args)
         {
             using (var p = Process.Start(new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, exe), args)
             { CreateNoWindow = true, UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = false }))

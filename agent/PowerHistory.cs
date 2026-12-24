@@ -2,7 +2,7 @@ using System;
 using System.Diagnostics.Eventing.Reader;
 using System.Runtime.InteropServices;
 
-namespace PowerTracker
+namespace BatWatch
 {
     /// <summary>
     /// Since when this PC is on. With Windows "fast startup" the uptime counter goes on across a shutdown,

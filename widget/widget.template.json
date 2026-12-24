@@ -1,7 +1,7 @@
 {
  "skill": "e73a1e9e.b29d2759",
  "harness": "1.1",
- "name": "Mes PC",
+ "name": "BatWatch",
  "prompt": "Voir depuis mon iPhone si mes ordinateurs Windows sont allumés et en ligne, depuis combien de temps ils sont allumés ou éteints, la qualité de la connexion et les stats CPU, RAM, GPU et disque, pour plusieurs ordinateurs à la fois.",
  "look": {
   "level": 3,

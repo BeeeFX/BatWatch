@@ -1,11 +1,11 @@
 using System.Reflection;
 using System.ServiceProcess;
 
-namespace PowerTracker
+namespace BatWatch
 {
     public sealed class TrackerService : ServiceBase
     {
-        public const string Id = "PowerTracker";
+        public const string Id = "BatWatch";
         private const int AcceptPreShutdown = 0x100, PreShutdown = 0x0F;
         private Tracker tracker;
 

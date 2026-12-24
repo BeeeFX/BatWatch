@@ -4,12 +4,12 @@ using System.Security.AccessControl;
 using System.Security.Principal;
 using System.Web.Script.Serialization;
 
-namespace PowerTracker
+namespace BatWatch
 {
     /// <summary>What a person needs to add another PC or the widget. Only administrators can read it, not even the service.</summary>
     public sealed class Codes
     {
-        private const string Template = "https://raw.githubusercontent.com/BeeeFX/PowerTracker/main/widget/widget.template";
+        private const string Template = "https://raw.githubusercontent.com/BeeeFX/BatWatch/main/widget/widget.template";
         private static readonly string FilePath = Path.Combine(Config.Folder, "codes.json");
 
         public string Install { get; set; }

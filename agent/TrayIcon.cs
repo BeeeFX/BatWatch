@@ -1,14 +1,13 @@
 using System;
 using System.Diagnostics;
 using System.Drawing;
-using System.Drawing.Drawing2D;
 using System.IO;
 using System.ServiceProcess;
 using System.Threading;
 using System.Windows.Forms;
 using Timer = System.Windows.Forms.Timer;
 
-namespace PowerTracker
+namespace BatWatch
 {
     /// <summary>The icon by the clock. It only shows what the service does: closing it stops nothing.</summary>
     public sealed class TrayIcon : ApplicationContext
@@ -16,13 +15,13 @@ namespace PowerTracker
         private readonly NotifyIcon icon = new NotifyIcon();
         private readonly Timer timer = new Timer { Interval = 5000 };
         private readonly ToolStripMenuItem state = new ToolStripMenuItem { Enabled = false }, load = new ToolStripMenuItem { Enabled = false };
-        private readonly Icon good = Draw(Color.FromArgb(0x4A, 0xDE, 0x80)), bad = Draw(Color.FromArgb(0xF9, 0xBE, 0x45)), off = Draw(Color.FromArgb(0x8A, 0x8D, 0x96));
+        private readonly Icon good = Draw(Mark.Good), bad = Draw(Mark.Bad), off = Draw(Mark.Off);
         private readonly DateTime started = File.GetLastWriteTimeUtc(Installer.Exe);
 
         /// <summary>Runs until the person closes it. False if this person has one already.</summary>
         public static bool Run()
         {
-            using (var one = new Mutex(false, @"Local\PowerTrackerTray"))
+            using (var one = new Mutex(false, @"Local\BatWatchTray"))
             {
                 bool mine;
                 try { mine = one.WaitOne(3000); } // after an update the old one may still be leaving
@@ -40,7 +39,7 @@ namespace PowerTracker
             menu.Items.Add(state);
             menu.Items.Add(load);
             menu.Items.Add(new ToolStripSeparator());
-            menu.Items.Add("Ouvrir PowerTracker…", null, (s, e) => OpenSetup());
+            menu.Items.Add("Ouvrir BatWatch…", null, (s, e) => OpenSetup());
             menu.Items.Add("Masquer cette icône", null, (s, e) => ExitThread());
             menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add(new ToolStripMenuItem("Version " + Updater.Current.ToString(3)) { Enabled = false });
@@ -64,7 +63,7 @@ namespace PowerTracker
             state.Text = text + (fresh ? " à " + s.at.ToLocalTime().ToString("HH:mm") : "");
             load.Visible = fresh;
             if (fresh) load.Text = $"CPU {s.cpu:0} %, RAM {s.ram:0} %" + (s.gpu == null ? "" : $", GPU {s.gpu:0} %");
-            var tip = (s?.name ?? "PowerTracker") + " : " + state.Text;
+            var tip = (s?.name ?? "BatWatch") + " : " + state.Text;
             icon.Text = tip.Length > 63 ? tip.Substring(0, 62) + "…" : tip; // Windows allows 63
         }
 
@@ -98,34 +97,10 @@ namespace PowerTracker
             base.ExitThreadCore();
         }
 
-        private static Icon Draw(Color light)
+        private static Icon Draw(Color color)
         {
-            var size = SystemInformation.SmallIconSize.Width;
-            using (var image = new Bitmap(size, size))
-            {
-                using (var g = Graphics.FromImage(image))
-                {
-                    g.SmoothingMode = SmoothingMode.AntiAlias;
-                    Plate(g, Color.FromArgb(0x24, 0x26, 0x2B), 0, size - 1, size * 0.24f);
-                    Plate(g, light, size * 0.26f, size * 0.48f, size * 0.12f);
-                }
+            using (var image = Mark.Draw(SystemInformation.SmallIconSize.Width, color, plate: false))
                 return Icon.FromHandle(image.GetHicon());
-            }
-        }
-
-        private static void Plate(Graphics g, Color color, float at, float side, float radius)
-        {
-            using (var path = new GraphicsPath())
-            using (var brush = new SolidBrush(color))
-            {
-                float d = radius * 2, end = at + side - d;
-                path.AddArc(at, at, d, d, 180, 90);
-                path.AddArc(end, at, d, d, 270, 90);
-                path.AddArc(end, end, d, d, 0, 90);
-                path.AddArc(at, end, d, d, 90, 90);
-                path.CloseFigure();
-                g.FillPath(brush, path);
-            }
         }
     }
 }

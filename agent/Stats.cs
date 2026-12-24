@@ -8,7 +8,7 @@ using System.Net.Sockets;
 using System.Runtime.InteropServices;
 using System.Text;
 
-namespace PowerTracker
+namespace BatWatch
 {
     /// <summary>Average CPU load since the last call.</summary>
     public sealed class CpuMeter

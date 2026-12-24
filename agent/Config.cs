@@ -2,7 +2,7 @@ using System;
 using System.IO;
 using System.Web.Script.Serialization;
 
-namespace PowerTracker
+namespace BatWatch
 {
     /// <summary>Where this PC reports to, and with which key. Only administrators and the service can read the file.</summary>
     public sealed class Config
@@ -12,7 +12,7 @@ namespace PowerTracker
         public string Name { get; set; }
 
         public static readonly string Folder = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "PowerTracker");
+            Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "BatWatch");
         public static readonly string DefaultPath = Path.Combine(Folder, "config.json");
 
         public static Config Load(string path = null)

@@ -6,7 +6,7 @@ using System.Text;
 using System.Threading;
 using Microsoft.Win32;
 
-namespace PowerTracker
+namespace BatWatch
 {
     public sealed class GpuReading
     {

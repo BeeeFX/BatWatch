@@ -1,4 +1,4 @@
-// Are my PCs on? One plate per PC with its light, its time and its loads, read from the PowerTracker relay.
+// Are my PCs on? One plate per PC with its light, its time and its loads, read from the BatWatch relay.
 const SOURCE = "__VIEW_URL__";
 const FULL = { maxWidth: "infinity", maxHeight: "infinity" }, LEFT = { maxWidth: "infinity", frameAlign: "leading" };
 const HOUR = 3600000, OLD = 35 * 60000, GAP = 8;

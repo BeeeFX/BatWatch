@@ -74,12 +74,12 @@ export default {
 };
 
 const welcome = (origin, free) => new Response(`<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
-<meta name="robots" content="noindex"><title>Relais PowerTracker</title>
+<meta name="robots" content="noindex"><title>Relais BatWatch</title>
 <style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#24262b;color:#f4f5f7;font:17px/1.5 system-ui}
 main{max-width:30rem;padding:2rem}h1{font-size:1.6rem;margin:0 0 .5rem}p{color:#c9ccd4}
 input{width:100%;box-sizing:border-box;padding:.8rem;border:0;border-radius:10px;background:#34373f;color:#fff;font:inherit}
 button{margin-top:.8rem;padding:.7rem 1.2rem;border:0;border-radius:10px;background:#4ade80;color:#0b2a17;font:600 1rem system-ui;cursor:pointer}</style>
-<main>${free ? `<h1>Ton relais est prêt</h1><p>Copie cette adresse, puis colle-la dans l'installateur de PowerTracker, sur ton PC.</p>
+<main>${free ? `<h1>Ton relais est prêt</h1><p>Copie cette adresse, puis colle-la dans l'installateur de BatWatch, sur ton PC.</p>
 <input readonly value="${origin}" onfocus="this.select()" aria-label="Adresse du relais">
 <button onclick="navigator.clipboard.writeText('${origin}');this.textContent='Copiée'">Copier l'adresse</button>`
 : `<h1>Ce relais est déjà relié</h1><p>Pour ajouter un PC, utilise ton code d'installation.</p>`}</main></html>`,
