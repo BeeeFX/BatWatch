@@ -41,6 +41,6 @@ copyFileSync(at("agent", "bin", "out", "BatWatch.exe"), setup);
 const sha256 = createHash("sha256").update(readFileSync(setup)).digest("hex");
 const signature = sign("sha256", Buffer.from(`BatWatch ${version} ${sha256}`), key).toString("base64");
 writeFileSync(at("dist", "update.json"), JSON.stringify({ version, sha256, signature }, null, 2) + "\n");
-console.log(`Version ${version} : dist/BatWatch-Setup.exe`);
+console.log(`Version ${version}: dist/BatWatch-Setup.exe`);
 if (process.argv.includes("--publish"))
   run("gh", "release", "create", "v" + version, "dist/BatWatch-Setup.exe", "dist/update.json", "--title", "BatWatch " + version, "--generate-notes");

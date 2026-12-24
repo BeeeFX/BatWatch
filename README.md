@@ -1,65 +1,74 @@
-<img src="docs/icone.png" width="96" alt="">
+<img src="docs/icon.png" width="96" alt="">
 
 # BatWatch
 
-Voir depuis un widget Claude sur iPhone si mes PC Windows sont allumés et en ligne : depuis quand, qualité de la
-connexion, CPU, RAM, GPU et disques.
+See from a Claude widget on your iPhone whether your Windows PCs are on and online: since when, how good the
+connection is, and the load of the CPU, RAM, GPU and disks.
 
-![Le widget avec 1, 2, 3 et 4 PC](docs/apercu.png)
+![The widget with 1, 2, 3 and 4 PCs](docs/widget.png)
 
-    PC (service Windows)  --chaque minute-->  relais (Cloudflare Worker)  <--lecture--  widget Claude
+    PC (Windows service)  --every minute-->  relay (Cloudflare Worker)  <--reads--  Claude widget
 
-| Dossier | Contenu |
-|---|---|
-| `agent/` | Le service Windows, son icône près de l'horloge et son installateur, en un seul exe (C#, .NET Framework 4.8, déjà présent dans Windows 10 et 11) |
-| `relay/` | Le relais : dernier état de chaque PC et historique des coupures |
-| `widget/` | Le widget iPhone, sans l'adresse du relais |
-| `secrets/` | Créé sur ta machine, jamais publié : code d'installation, adresse lue par le widget, clé qui signe les mises à jour |
+The relay answers when a PC is off. Everyone has their own, so nobody else sees your PCs.
 
-## Installer
-### [⬇ Télécharger l'installateur Windows](https://github.com/BeeeFX/BatWatch/releases/latest/download/BatWatch-Setup.exe)
+## Install
+### [⬇ Download the Windows installer](https://github.com/BeeeFX/BatWatch/releases/latest/download/BatWatch-Setup.exe)
 
-Lance `BatWatch-Setup.exe` : il te guide. L'exe n'est pas signé auprès de Microsoft, donc Windows peut afficher un
-avertissement (« Informations complémentaires », puis « Exécuter quand même »).
+Run `BatWatch-Setup.exe` and follow it. The exe is not signed with a Microsoft-trusted certificate, so Windows may show a warning
+("More info", then "Run anyway"). The installer and the widget are in French for now.
 
-<img src="docs/installateur.png" width="430" alt="L'installateur : première installation, ou j'ai déjà un code">
+<img src="docs/installer.png" width="430" alt="The installer: first installation, or I already have a code">
 
-**Première installation.** Il faut Windows 10 ou 11, un iPhone avec iOS 26.4 ou plus et l'app Claude, un compte Cloudflare et un compte
-GitHub (gratuits).
-1. L'installateur ouvre Cloudflare, qui crée ton relais personnel. Garde les choix proposés.
-2. Colle l'adresse de ce relais dans l'installateur. Il s'y relie tout seul.
-3. Copie la demande pour Claude et colle-la dans l'app Claude : elle crée le widget avec ton adresse.
+### First installation
+You need Windows 10 or 11, an iPhone with iOS 26.4 or later and the Claude app, and free Cloudflare and GitHub accounts.
 
-Chacun a son propre relais : personne d'autre ne voit tes PC.
+1. Choose **Première installation**. The installer opens Cloudflare, which creates your own relay. Keep the suggested choices.
+2. Paste the address of that relay into the installer. It links itself to it.
+3. Copy the request for Claude and paste it into the Claude app, which makes the widget with your address.
 
-### Ajouter un PC
-Sur un PC déjà installé, ouvre BatWatch dans le menu Démarrer et clique sur « Copier le code d'installation ». Sur le nouveau,
-lance l'installateur, choisis « J'ai déjà un code » et colle-le. Garde ce code pour toi.
+<a id="ajouter-un-pc"></a>
+### Add a PC
+On a PC that has BatWatch, open it from the Start menu and click **Copier le code d'installation**. On the new one, run the
+installer, choose **J'ai déjà un code** and paste it. Keep this code to yourself.
 
-### Sans l'installateur, en ligne de commande
-Avec Node.js, `wrangler` et ce dépôt cloné :
+### Without the installer
+With Node.js, `wrangler` and a clone of this repository:
 
     wrangler login
-    node relay/setup.mjs      # met le relais en ligne et crée secrets/, avec le code d'installation
-    node widget/fill.mjs      # écrit widget/widget.js avec l'adresse de ce relais
+    node relay/setup.mjs      # puts the relay online and creates secrets/, with the install code
+    node widget/fill.mjs      # writes widget/widget.js with the address of that relay
 
-## Mises à jour
-BatWatch s'appelait PowerTracker jusqu'à la version 1.2 : l'installateur reprend ses réglages et le remplace.
+## Reading the widget
+| Mark | State |
+|---|---|
+| Solid green square | On |
+| Hollow square | Shut down |
+| Gray bar | Asleep |
+| Amber triangle | Unreachable: no news for 3 minutes |
 
-Chaque PC cherche une nouvelle version sur GitHub 5 minutes après le démarrage, puis toutes les 6 heures. Il n'installe
-qu'une version signée par la clé de `secrets/update-key.pem`. Si la nouvelle version ne démarre pas, l'ancienne est remise.
+A PC announces a shutdown or a sleep before it happens. When an unreachable PC comes back, its uptime tells whether only the
+internet was cut (it stayed on) or it went down abruptly (it started again). The rules are in `relay/src/logic.js`.
 
-Publier une version : augmenter `<Version>` dans `agent/BatWatch.csproj`, valider et pousser, puis
+iOS decides when a widget refreshes, usually every 15 to 60 minutes. Touch the widget to refresh it at once.
 
-    node release.mjs --publish
+## Updates
+Each PC looks for a new version on GitHub 5 minutes after it starts, then every 6 hours. It installs only a version signed with
+the key in `secrets/update-key.pem`. If the new version does not start, the old one is put back.
 
-**Garder une copie de `secrets/update-key.pem`.** Sans elle, les PC installés n'acceptent plus aucune mise à jour.
-Un fork doit changer l'adresse dans `agent/Updater.cs` et créer sa propre clé (`node release.mjs --new-key`).
+BatWatch was called PowerTracker up to version 1.2. The installer takes over its settings and replaces it.
 
-## Comment l'état est décidé (`relay/src/logic.js`)
-- Le PC prévient avant un arrêt ou une veille : « Éteint » ou « En veille ».
-- Plus de nouvelles depuis 3 minutes : « Injoignable ». À son retour, la durée de fonctionnement dit si c'était
-  internet (le PC est resté allumé) ou un arrêt brutal (il a redémarré).
+## What is where
+| Folder | Content |
+|---|---|
+| `agent/` | The Windows service, its icon by the clock and its installer, in one small exe (C#, .NET Framework 4.8, already part of Windows 10 and 11) |
+| `relay/` | The relay: last state of each PC, and the history of its interruptions |
+| `widget/` | The iPhone widget, without the address of a relay |
+| `secrets/` | Created on your machine and never committed: install code, address that the widget reads, key that signs the updates |
 
-## Tests
-`cd relay && npm test` vérifie ces règles. `BatWatch.exe probe | more` affiche ce que le PC sait mesurer.
+## Develop
+- `cd relay && npm test` checks the rules for the states.
+- `BatWatch-Setup.exe probe | more` prints what a PC can measure.
+- To release a version, raise `<Version>` in `agent/BatWatch.csproj`, commit, push, then run `node release.mjs --publish`.
+
+**Keep a backup of `secrets/update-key.pem`.** Without it, installed PCs accept no more updates. A fork must change the address in
+`agent/Updater.cs` and make its own key with `node release.mjs --new-key`.
