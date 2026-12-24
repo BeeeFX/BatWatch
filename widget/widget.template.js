@@ -26,6 +26,8 @@ const pcsOf = ctx => {
 const quality = n => (n?.ping == null ? null : n.loss < 1 && n.ping < 40 && n.jitter < 15 ? "Excellente" : n.loss < 4 && n.ping < 90 && n.jitter < 40 ? "Bonne" : n.loss < 15 && n.ping < 180 ? "Moyenne" : "Faible");
 const used = d => Math.round(100 * (1 - d.freeGb / d.totalGb));
 const loads = pc => { const d = [...(pc.disks ?? [])].sort((a, b) => used(b) - used(a))[0]; return [["CPU", pc.cpu], ["RAM", pc.ram], ["GPU", pc.gpu?.load], [d?.name, d && used(d)]].filter(l => l[0] && l[1] != null); };
+// A PC can keep its stats to itself (the settings of BatWatch): then its last 24 hours take their place.
+const shows = pc => pc.state === "on" && loads(pc).length > 0;
 const pairs = (list, n) => Array.from({ length: Math.ceil(list.length / n) }, (_, i) => list.slice(i * n, i * n + n));
 const old = ctx => ctx.now - ctx.state.at > OLD;
 
@@ -37,7 +39,7 @@ const light = pc => { const { color, word } = of(pc), o = { width: 12, height: 1
     : pc.state === "sleep" ? Capsule({ fill: color, ...o, height: 6 }) : Path({ d: [["M", 0.5, 0], ["L", 1, 1], ["L", 0, 1], ["Z"]], fill: color, ...o }); };
 const hot = v => (v >= 90 ? AMBER : INK);
 const bar = (value, w, h = 6) => ZStack({ align: "leading", width: w, height: h }, Capsule({ fill: TRACK, width: w, height: h }), Capsule({ fill: value >= 90 ? AMBER : GREEN, width: Math.max(h, w * Math.min(100, value) / 100), height: h }));
-const load = ([name, value], w, bars = true) => VStack({ align: "leading", spacing: 4, width: w }, HStack({ spacing: 0, width: w }, second(name, 13, LEFT), t(value + "%", 13, "semibold", { monospacedDigit: true, fixedSize: true, color: hot(value) })), bars ? bar(value, w) : null);
+const load = ([name, value], w, bars = true, unit = "%") => VStack({ align: "leading", spacing: 4, width: w }, HStack({ spacing: 0, width: w }, second(name, 13, LEFT), t(value + unit, 13, "semibold", { monospacedDigit: true, fixedSize: true, color: hot(value) })), bars ? bar(value, w) : null);
 // The last 24 hours, 1 mark each: solid when the PC was on.
 const strip = (pc, w) => Dots({ data: (pc.hours ?? []).map(v => v ?? 0), columns: 24, gap: 0.3, shape: "rounded", color: GREEN, empty: TRACK, width: w, height: w / 24, label: "Heures allumées sur les dernières 24 h" });
 const hoursOn = pc => Math.round((pc.hours ?? []).reduce((s, v) => s + (v ?? 0), 0));
@@ -61,14 +63,14 @@ const brief = (ctx, pc, w, h, line) => plate(w, h, HStack({ spacing: 8, ...LEFT 
 const mini = (ctx, pc, w, h) => plate(w, h, name(pc), gap(), HStack({ spacing: 6, ...LEFT }, light(pc), second(time(ctx, pc), 13, LEFT)));
 // A narrow column: name, state, and a small table.
 const column = (ctx, pc, w, h) => plate(w, h, name(pc), HStack({ spacing: 6, padding: { top: 6 }, ...LEFT }, light(pc), second(time(ctx, pc), 13, LEFT)), gap(),
-  pc.state === "on" ? loads(pc).map(([label, value]) => HStack({ spacing: 0, maxWidth: "infinity" }, second(label, 13, LEFT), t(value + "%", 13, "semibold", { monospacedDigit: true, fixedSize: true, color: hot(value) }))) : second(of(pc).word, 13, { minScale: 0.8, ...LEFT }));
+  shows(pc) ? loads(pc).map(([label, value]) => HStack({ spacing: 0, maxWidth: "infinity" }, second(label, 13, LEFT), t(value + "%", 13, "semibold", { monospacedDigit: true, fixedSize: true, color: hot(value) }))) : second(of(pc).word, 13, { minScale: 0.8, ...LEFT }));
 // Half a widget wide: the loads in 2 x 2.
 const half = (ctx, pc, w, h) => { const iw = w - 24;
   return plate(w, h, HStack({ spacing: 8, ...LEFT }, light(pc), name(pc), pc.state === "on" ? second(time(ctx, pc), 13, { fixedSize: true }) : null), gap(),
-    pc.state === "on" ? VStack({ align: "leading", spacing: h < 100 ? 4 : 8, width: iw }, pairs(loads(pc), 2).map(r => HStack({ spacing: 6, width: iw, frameAlign: "leading" }, r.map(x => load(x, (iw - 6) / 2, h >= 100)))))
+    shows(pc) ? VStack({ align: "leading", spacing: h < 100 ? 4 : 8, width: iw }, pairs(loads(pc), 2).map(r => HStack({ spacing: 6, width: iw, frameAlign: "leading" }, r.map(x => load(x, (iw - 6) / 2, h >= 100)))))
       : [second(of(pc).word + " " + time(ctx, pc), 13, { minScale: 0.8, ...LEFT }), gap(), strip(pc, iw)]); };
 // The whole width: 1 line of state, the connection if there is room, the 4 loads side by side, the last 24 hours if there is more room.
-const wide = (ctx, pc, w, h) => { const iw = w - 24, on = pc.state === "on", cw = (iw - 30) / 4;
+const wide = (ctx, pc, w, h) => { const iw = w - 24, on = shows(pc), cw = (iw - 30) / 4;
   return plate(w, h, HStack({ spacing: 8, ...LEFT }, light(pc), name(pc), t(of(pc).word + " " + time(ctx, pc), 13, "semibold", { fixedSize: true, color: of(pc).color })),
     h >= 84 ? [HStack({ spacing: 8, padding: { leading: 20, top: 6 }, ...LEFT }, second(since(ctx, pc), 13, LEFT), net(pc) ? second(net(pc), 13, { fixedSize: true }) : null)] : null, gap(),
     on ? HStack({ spacing: 10, width: iw, frameAlign: "leading" }, loads(pc).map(x => load(x, cw))) : null, on && h >= 112 ? gap() : null, !on || h >= 112 ? strip(pc, iw) : null); };
@@ -84,7 +86,7 @@ const hero = (ctx, pc, size) => VStack({ align: "leading", spacing: 4, padding: 
 const alone = (ctx, pc, w, again) => VStack({ align: "leading", spacing: GAP, width: w, height: 326 },
   HStack({ spacing: 8, width: w, height: 32, padding: { leading: 4 } }, light(pc), name(pc, w < 300 ? 15 : 17), again),
   HStack({ spacing: 8, height: 64, width: w, align: "bottom" }, hero(ctx, pc, 34), net(pc) ? VStack({ align: "trailing", spacing: 6, padding: { trailing: 4 } }, t(quality(pc.net), 15, "semibold", { fixedSize: true }), second("Ping " + pc.net.ping + " ms", 15, { fixedSize: true })) : null),
-  pc.state === "on" ? tiles(pc, w, 146) : disks(pc, w, 146), plate(w, 60, history(pc, w - 24)));
+  shows(pc) ? tiles(pc, w, 146) : disks(pc, w, 146) ?? [cut(ctx, pc, w), gap()], plate(w, 60, history(pc, w - 24)));
 
 widget = {
   layout: 2,
@@ -111,13 +113,18 @@ widget = {
     const grid = (cols, room, width, draw) => { const rows = pairs(pcs, cols), h = (room - GAP * (rows.length - 1)) / rows.length, cw = (width - GAP * (cols - 1)) / cols;
       return VStack({ align: "leading", spacing: GAP, width, height: room }, rows.map(r => HStack({ spacing: GAP, width, height: h, frameAlign: "leading" }, r.map(p => draw(ctx, p, cw, h))))); };
     const top = n === 1 ? HStack({ spacing: 8, height: 20, padding: { leading: 4 }, ...LEFT }, light(pc), name(pc, 15)) : null, ping = pc.state === "on" && pc.net?.ping != null ? "Ping " + pc.net.ping + " ms" : "";
-    if (f === "small") return VStack(root, n === 1 ? touch({ spacing: 0 }, top, gap(), hero(ctx, pc, 28), gap(), VStack({ padding: { leading: 4, bottom: 4 }, ...LEFT }, pc.state === "on" ? second(ping, 15, LEFT) : second(hoursOn(pc) + " h allumé / 24", 13, LEFT)))
+    // 1 PC in the small size: state, ping, since when, and its 4 loads.
+    if (f === "small" && n === 1 && shows(pc)) return VStack(root, touch({ spacing: 0 }, top, gap(),
+      HStack({ spacing: 4, align: "baseline", padding: { horizontal: 4 }, ...LEFT }, t(of(pc).word, 20, "bold", { color: of(pc).color, accentable: true, ...LEFT }), pc.net?.ping != null ? second(pc.net.ping + " ms", 13, { fixedSize: true }) : null),
+      second(old(ctx) ? time(ctx, pc) : since(ctx, pc), 13, { color: old(ctx) ? AMBER : GRAY, padding: { leading: 4 }, ...LEFT }), gap(),
+      VStack({ align: "leading", spacing: 4, padding: { leading: 4, bottom: 4 } }, pairs(loads(pc), 2).map(r => HStack({ spacing: 10 }, r.map(x => load(x, (w - 18) / 2, true, "")))))));
+    if (f === "small") return VStack(root, n === 1 ? touch({ spacing: 0 }, top, gap(), hero(ctx, pc, 28), gap(), VStack({ padding: { leading: 4, bottom: 4 }, ...LEFT }, ping ? second(ping, 15, LEFT) : second(hoursOn(pc) + " h allumé / 24", 13, LEFT)))
       : touch({}, grid(1, H, w, n === 2 ? brief : (c, p, pw, ph) => slim(c, p, pw, ph))));
     if (f === "medium") return VStack(root, touch({}, n === 1 ? HStack({ spacing: 12, ...FULL }, VStack({ align: "leading", spacing: 0, ...FULL }, top, gap(), hero(ctx, pc, 28), gap(), second(ping, 15, { padding: { leading: 4, bottom: 4 }, ...LEFT })),
-        pc.state === "on" ? tiles(pc, 160, H) : VStack({ spacing: GAP }, cut(ctx, pc, 180), plate(180, H - 68, second(hoursOn(pc) + " h allumé sur 24", 13, LEFT), gap(), strip(pc, 156))))
+        shows(pc) ? tiles(pc, 160, H) : VStack({ spacing: GAP }, cut(ctx, pc, 180), plate(180, H - 68, second(hoursOn(pc) + " h allumé sur 24", 13, LEFT), gap(), strip(pc, 156))))
       : n === 2 ? grid(2, H, w, half) : n === 3 ? grid(3, H, w, column) : grid(n > 4 ? 3 : 2, H, w, n > 4 ? mini : (c, p, pw, ph) => brief(c, p, pw, ph, loads(p).slice(0, 2).map(([label, value]) => label + " " + value + "%").join("  ") || of(p).word))));
     if (n === 1) {
-      const c = f === "extraWide" ? (w - 16) / 2 : w, before = pc.state === "on" ? [disks(pc, c), cut(ctx, pc, c)] : [f === "extraWide" ? cut(ctx, pc, c) : null, second("Avant la coupure", 13, { padding: { leading: 4 }, ...LEFT }), tiles(pc, c, 126)];
+      const c = f === "extraWide" ? (w - 16) / 2 : w, before = pc.state === "on" ? [disks(pc, c), shows(pc) || f === "extraWide" ? cut(ctx, pc, c) : null] : !loads(pc).length ? [f === "extraWide" ? cut(ctx, pc, c) : null] : [f === "extraWide" ? cut(ctx, pc, c) : null, second("Avant la coupure", 13, { padding: { leading: 4 }, ...LEFT }), tiles(pc, c, 126)];
       if (f === "extraWide") return HStack({ ...root, spacing: 16, align: "top" }, alone(ctx, pc, c, null), VStack({ align: "trailing", spacing: GAP, width: c }, refresh, before));
       return f === "large" ? VStack(root, alone(ctx, pc, w, refresh)) : VStack({ ...root, spacing: GAP }, alone(ctx, pc, w, refresh), before, gap());
     }
@@ -133,7 +140,7 @@ widget = {
       return pcs.length > 1 ? VStack({ spacing: 0 }, Icon("power", { font: 17, style: "bold", label: "" }), Text(on + "/" + pcs.length, { font: 17, weight: "bold", lineLimit: 1, minScale: 0.6 }))
         : VStack({ spacing: 0 }, Icon(pcs[0] ? of(pcs[0]).icon : "power", { font: 20, style: "bold", label: "" }), Text(!pcs[0] ? "PC" : pcs[0].state === "on" ? "On" : "Off", { font: 15, weight: "semibold", lineLimit: 1, minScale: 0.6 })); },
     rectangular: ctx => { const pcs = pcsOf(ctx), say = p => p.name + " : " + of(p).word.toLowerCase(), o = { font: 15, lineLimit: 1, minScale: 0.7, ...LEFT };
-      if (pcs.length > 3) { const on = pcs.filter(p => p.state === "on"), off = pcs.filter(p => p.state !== "on"), names = l => l.map(p => p.name).join(", ");
+      if (pcs.length > 3) { const on = pcs.filter(p => p.state === "on"), off = pcs.filter(p => p.state !== "on"), names = l => l.length > 2 ? l[0].name + " +" + (l.length - 1) : l.map(p => p.name).join(", ");
         return VStack({ align: "leading", spacing: 0, ...LEFT }, Text(on.length + " sur " + pcs.length + " allumés", { ...o, weight: "semibold" }), on.length ? Text("On : " + names(on), { ...o, minScale: 0.5 }) : null, off.length ? Text("Off : " + names(off), { ...o, minScale: 0.5 }) : null); }
       return VStack({ align: "leading", spacing: 0, ...LEFT }, Text(pcs[0] ? say(pcs[0]) : "Mes PC", { ...o, weight: "semibold" }),
         pcs.length > 1 ? pcs.slice(1, 3).map(p => Text(say(p), o)) : Text(pcs[0] ? "depuis " + when(ctx, pcs[0].since, "") : "Aucun PC installé", o),

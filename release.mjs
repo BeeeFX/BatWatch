@@ -32,8 +32,8 @@ writeFileSync(publicFile, `namespace BatWatch
 `);
 
 const version = readFileSync(at("agent", "BatWatch.csproj"), "utf8").match(/<Version>(\d+\.\d+\.\d+)<\/Version>/)[1];
-run("dotnet", "build", "agent", "-c", "Release", "-o", "agent/bin/out", "--nologo", "-v", "q");
-run("dotnet", "build", "installer", "-c", "Release", "-o", "installer/bin/out", "--nologo", "-v", "q",
+run("dotnet", "build", "agent", "-c", "Release", "-o", "agent/bin/out", "--nologo", "-v", "q", "--no-incremental");
+run("dotnet", "build", "installer", "-c", "Release", "-o", "installer/bin/out", "--nologo", "-v", "q", "--no-incremental",
   `-p:AppVersion=${version}`, `-p:AppExe=${at("agent", "bin", "out", "BatWatch.exe")}`);
 mkdirSync(at("dist"), { recursive: true });
 const setup = at("dist", "BatWatch-Setup.msi");

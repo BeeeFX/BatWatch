@@ -79,7 +79,7 @@ const welcome = (origin, free) => new Response(`<!doctype html><html lang="fr"><
 main{max-width:30rem;padding:2rem}h1{font-size:1.6rem;margin:0 0 .5rem}p{color:#c9ccd4}
 input{width:100%;box-sizing:border-box;padding:.8rem;border:0;border-radius:10px;background:#34373f;color:#fff;font:inherit}
 button{margin-top:.8rem;padding:.7rem 1.2rem;border:0;border-radius:10px;background:#4ade80;color:#0b2a17;font:600 1rem system-ui;cursor:pointer}</style>
-<main>${free ? `<h1>Ton relais est prêt</h1><p>Copie cette adresse, puis colle-la dans l'installateur de BatWatch, sur ton PC.</p>
+<main>${free ? `<h1>Ton relais est prêt</h1><p>Copie cette adresse, puis colle-la dans la fenêtre de BatWatch, sur ton PC.</p>
 <input readonly value="${origin}" onfocus="this.select()" aria-label="Adresse du relais">
 <button onclick="navigator.clipboard.writeText('${origin}');this.textContent='Copiée'">Copier l'adresse</button>`
 : `<h1>Ce relais est déjà relié</h1><p>Pour ajouter un PC, utilise ton code d'installation.</p>`}</main></html>`,

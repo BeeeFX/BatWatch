@@ -86,7 +86,7 @@ namespace BatWatch
                 case Page.Start:
                     Add(Title("Bienvenue"));
                     Add(Paragraph("BatWatch montre sur un widget iPhone si tes PC sont allumés, depuis quand, et comment ils vont."));
-                    Add(Choice("Première installation", "Je n'ai encore rien. L'installateur m'aide à tout mettre en place, gratuitement.", () => Show(Page.Relay)));
+                    Add(Choice("Première installation", "Je n'ai encore rien. BatWatch m'aide à tout mettre en place, gratuitement.", () => Show(Page.Relay)));
                     Add(Choice("J'ai déjà un code", "Un autre de mes PC est déjà suivi, et j'ajoute celui-ci.", () => Show(Page.Welcome)));
                     Command("Annuler", false, () => Close());
                     break;
@@ -240,7 +240,7 @@ namespace BatWatch
                 Add(Paragraph("Si tu ne l'as pas encore : copie la demande, colle-la dans une nouvelle discussion de l'app Claude, puis suis sa réponse. Il faut iOS 26.4 ou plus."));
                 Add(Copy("Copier la demande pour Claude", codes.WidgetRequest));
                 Add(Title("Ajoute tes autres PC"));
-                Add(Paragraph("Lance ce même installateur dessus, choisis « J'ai déjà un code » et colle celui-ci. Garde-le pour toi."));
+                Add(Paragraph("Installe BatWatch dessus, choisis « J'ai déjà un code » et colle celui-ci. Garde-le pour toi."));
             }
             var row = new FlowLayoutPanel { AutoSize = true, Margin = new Padding(0) };
             row.Controls.Add(Copy("Copier le code d'installation", codes.Install));

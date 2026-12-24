@@ -10,8 +10,8 @@ $script:failed = 0
 function Check($what, [bool]$ok) { if ($ok) { "  ok    $what" } else { "  FAIL  $what"; $script:failed++ } }
 function Wait-For([scriptblock]$test, $seconds = 40) { for ($i = 0; $i -lt $seconds; $i++) { try { if (& $test) { return $true } } catch { }; Start-Sleep 1 }; $false }
 function Build($version) {
-  dotnet build "$root/agent" -c Release -o "$temp/$version" --nologo -v q "-p:Version=$version" | Out-Host
-  dotnet build "$root/installer" -c Release -o "$temp/msi$version" --nologo -v q "-p:AppVersion=$version" "-p:AppExe=$temp\$version\BatWatch.exe" | Out-Host
+  dotnet build "$root/agent" -c Release -o "$temp/$version" --nologo -v q --no-incremental "-p:Version=$version" | Out-Host
+  dotnet build "$root/installer" -c Release -o "$temp/msi$version" --nologo -v q --no-incremental "-p:AppVersion=$version" "-p:AppExe=$temp\$version\BatWatch.exe" | Out-Host
   if ($LASTEXITCODE) { throw "build of $version" }
   "$temp\msi$version\BatWatch-Setup.msi"
 }
