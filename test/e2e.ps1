@@ -98,10 +98,17 @@ Check 'old task is gone' ($null -eq (Get-ScheduledTask 'PowerTracker Update' -Er
 Check 'old start entry is gone' ($null -eq (Get-ItemProperty $run).PowerTracker)
 Check 'old icon is closed' ($icon.WaitForExit(5000))
 Check 'old folders are gone' (-not (Test-Path $old) -and -not (Test-Path $oldData))
-# What 1.4.0 could leave: the old icon, open, in its folder. The next update clears it.
-New-Item -ItemType Directory $old | Out-Null; Copy-Item $exe "$old\PowerTracker.exe"; $icon = Start-Process "$old\PowerTracker.exe" tray -PassThru; Start-Sleep 4
+# PowerTracker installed again beside BatWatch: its own service, its own key, its icon open. The next update clears it.
+New-Item -ItemType Directory $old, $oldData | Out-Null; Copy-Item $exe "$old\PowerTracker.exe"
+$key = (Invoke-RestMethod "$relay/v1/enroll" -Method Post -Headers @{ Authorization = "Bearer $($code -replace '^.*#')" } -Body '{"name":"Twin"}').key
+Invoke-RestMethod "$relay/v1/report" -Method Post -Headers @{ Authorization = "Bearer $key" } -Body '{"name":"Twin","onForSec":60}' | Out-Null
+[IO.File]::WriteAllText("$oldData\config.json", (@{ Relay = $relay; Key = $key; Name = 'Twin' } | ConvertTo-Json -Compress))
+New-Service PowerTracker "`"$old\PowerTracker.exe`" service" -StartupType Automatic | Out-Null; Start-Service PowerTracker
+Check 'this PC shows twice' (@((Invoke-RestMethod $view).pcs).Count -eq 2)
+$icon = Start-Process "$old\PowerTracker.exe" tray -PassThru; Start-Sleep 4
 Check 'update over a leftover' ((Msi '/i' $second) -eq 0)
-Check 'leftover icon and folder are gone' ($icon.WaitForExit(5000) -and -not (Test-Path $old))
+Check 'leftover icon and folders are gone' ($icon.WaitForExit(5000) -and -not (Test-Path $old) -and -not (Test-Path $oldData))
+Check 'leftover service is gone' (Wait-For { $null -eq (Get-Service PowerTracker -ErrorAction SilentlyContinue) } 15)
 Check 'still the same PC' (Wait-For { $all = @((Invoke-RestMethod $view).pcs); $all.Count -eq 1 -and $all[0].name -eq 'Old, renamed' -and $all[0].state -eq 'on' })
 Check 'MSI uninstalls again' ((Msi '/x' $second) -eq 0)
 

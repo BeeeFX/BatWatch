@@ -87,7 +87,7 @@ namespace BatWatch
             }
         }
 
-        private static void Leave(Config config)
+        public static void Leave(Config config)
         {
             try { using (var client = new RelayClient(config.Relay, config.Key)) client.Post("/v1/leave", new { }, 5000); }
             catch (Exception e) when (e is System.Net.Http.HttpRequestException || e is OperationCanceledException) { } // offline: go on all the same

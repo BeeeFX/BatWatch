@@ -31,7 +31,7 @@ namespace BatWatch
 
         private static bool HasService => Array.Exists(ServiceController.GetServices(), s => s.ServiceName == Name);
 
-        /// <summary>For what version 1.4.0 left. Not before this PC is linked: until then the settings here are the only ones.</summary>
+        /// <summary>For what version 1.4.0 left, or a PowerTracker that was installed again. Not before this PC is linked: until then the settings here are the only ones.</summary>
         public static void RemoveLeftovers()
         {
             if (Config.Load() != null && (HasService || Directory.Exists(Program) || Directory.Exists(Data))) Remove();
@@ -50,6 +50,10 @@ namespace BatWatch
 
         public static void Remove()
         {
+            Stop();
+            // Installed again beside BatWatch, it has a key of its own, and this PC shows twice.
+            var old = Settings;
+            if (old != null && old.Key != Config.Load()?.Key) Pairing.Leave(old);
             if (HasService)
                 using (var s = new ServiceController(Name))
                 using (var handle = s.ServiceHandle)
