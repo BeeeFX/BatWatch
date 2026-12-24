@@ -89,13 +89,21 @@ $key = (Invoke-RestMethod "$relay/v1/enroll" -Method Post -Headers @{ Authorizat
 New-Service PowerTracker "`"$old\PowerTracker.exe`" service" -StartupType Automatic | Out-Null; Start-Service PowerTracker
 Register-ScheduledTask 'PowerTracker Update' -Action (New-ScheduledTaskAction "$old\PowerTracker.exe" 'update') -User SYSTEM | Out-Null
 Set-ItemProperty $run PowerTracker "$old\PowerTracker.exe"
+$icon = Start-Process "$old\PowerTracker.exe" tray -PassThru; Start-Sleep 4
+Check 'old icon is open' (-not $icon.HasExited)
 & $exe pair 'Old, renamed' | Out-Host
 Check 'same PC, new name, no double' (Wait-For { $all = @((Invoke-RestMethod $view).pcs); $all.Count -eq 1 -and $all[0].name -eq 'Old, renamed' -and $all[0].state -eq 'on' })
 Check 'old service is gone' (Wait-For { $null -eq (Get-Service PowerTracker -ErrorAction SilentlyContinue) } 15)
 Check 'old task is gone' ($null -eq (Get-ScheduledTask 'PowerTracker Update' -ErrorAction SilentlyContinue))
 Check 'old start entry is gone' ($null -eq (Get-ItemProperty $run).PowerTracker)
+Check 'old icon is closed' ($icon.WaitForExit(5000))
 Check 'old folders are gone' (-not (Test-Path $old) -and -not (Test-Path $oldData))
-Check 'MSI uninstalls again' ((Msi '/x' $first) -eq 0)
+# What 1.4.0 could leave: the old icon, open, in its folder. The next update clears it.
+New-Item -ItemType Directory $old | Out-Null; Copy-Item $exe "$old\PowerTracker.exe"; $icon = Start-Process "$old\PowerTracker.exe" tray -PassThru; Start-Sleep 4
+Check 'update over a leftover' ((Msi '/i' $second) -eq 0)
+Check 'leftover icon and folder are gone' ($icon.WaitForExit(5000) -and -not (Test-Path $old))
+Check 'still the same PC' (Wait-For { $all = @((Invoke-RestMethod $view).pcs); $all.Count -eq 1 -and $all[0].name -eq 'Old, renamed' -and $all[0].state -eq 'on' })
+Check 'MSI uninstalls again' ((Msi '/x' $second) -eq 0)
 
 'Defender, after all that'
 Start-Sleep 20

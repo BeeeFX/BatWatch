@@ -27,7 +27,10 @@ namespace BatWatch
                 case "claim": Console.WriteLine(Pairing.Claim(args[1])); return 0; // claim <relay url>: tests
                 case "icon": Icons(args[1]); return 0;           // icon <folder>: the pictures for app.ico and the 3 states
                 case "fetch": return Fetch(args[1], args[2]);    // fetch <releases url> <version>: tests the download and its checks
-                case "keep-choices": if (Config.Load()?.WithWindows == false) StartMode.WithWindows = false; return 0; // the MSI, after an update
+                case "keep-choices":                             // the MSI, after an update
+                    if (Config.Load()?.WithWindows == false) StartMode.WithWindows = false;
+                    PowerTracker.RemoveLeftovers();
+                    return 0;
                 case "logon": if (Pairing.IsPaired && StartMode.WithWindows) TrayIcon.Run(); return 0;
                 case "setup": return Setup();                    // the Start menu
             }

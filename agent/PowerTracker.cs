@@ -1,5 +1,6 @@
 using System;
 using System.ComponentModel;
+using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.ServiceProcess;
@@ -30,6 +31,12 @@ namespace BatWatch
 
         private static bool HasService => Array.Exists(ServiceController.GetServices(), s => s.ServiceName == Name);
 
+        /// <summary>For what version 1.4.0 left. Not before this PC is linked: until then the settings here are the only ones.</summary>
+        public static void RemoveLeftovers()
+        {
+            if (Config.Load() != null && (HasService || Directory.Exists(Program) || Directory.Exists(Data))) Remove();
+        }
+
         public static void Stop()
         {
             if (!HasService) return;
@@ -51,11 +58,26 @@ namespace BatWatch
             using (var run = Registry.LocalMachine.OpenSubKey(Windows + "Run", true)) run?.DeleteValue(Name, false);
             Registry.LocalMachine.DeleteSubKeyTree(Windows + @"Uninstall\" + Name, false);
             File.Delete(Shortcut);
+            CloseIcons();
             foreach (var folder in new[] { Data, Program })
-                // Its icon by the clock leaves a few seconds after its program is gone, so the exe goes at the next try or stays unused.
                 try { if (Directory.Exists(folder)) Directory.Delete(folder, true); }
                 catch (IOException) { }
                 catch (UnauthorizedAccessException) { }
+        }
+
+        /// <summary>Its icon by the clock runs from the folder that has to go, for each person who is signed in.</summary>
+        private static void CloseIcons()
+        {
+            foreach (var p in Process.GetProcessesByName(Name))
+                using (p)
+                    try
+                    {
+                        if (!p.MainModule.FileName.StartsWith(Program + @"\", StringComparison.OrdinalIgnoreCase)) continue;
+                        p.Kill();
+                        p.WaitForExit(5000);
+                    }
+                    catch (Win32Exception) { } // leaving already
+                    catch (InvalidOperationException) { }
         }
 
         private static void RemoveTask()
