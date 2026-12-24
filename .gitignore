@@ -1,0 +1,18 @@
+# Secrets: install code, private address of the widget, key that signs updates
+secrets/
+.dev.vars
+*.pem
+
+# Built
+node_modules/
+.wrangler/
+bin/
+obj/
+dist/
+
+# Widget: only the templates are kept, the filled files hold the private address
+widget/*
+!widget/widget.template.js
+!widget/widget.template.json
+!widget/look.json
+!widget/fill.mjs

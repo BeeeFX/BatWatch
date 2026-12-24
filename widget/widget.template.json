@@ -1,0 +1,34 @@
+{
+ "skill": "e73a1e9e.b29d2759",
+ "harness": "1.1",
+ "name": "Mes PC",
+ "prompt": "Voir depuis mon iPhone si mes ordinateurs Windows sont allumés et en ligne, depuis combien de temps ils sont allumés ou éteints, la qualité de la connexion et les stats CPU, RAM, GPU et disque, pour plusieurs ordinateurs à la fois.",
+ "look": {
+  "level": 3,
+  "style": "Rack labels",
+  "idea": "Which of my PCs are on right now",
+  "hero": "one plate per PC with its light and its time on",
+  "archetype": "tiles",
+  "palette": "graphite, green light, amber for alerts",
+  "type": "default"
+ },
+ "hosts": [
+  "__RELAY_HOST__"
+ ],
+ "location": false,
+ "input": true,
+ "settings": [],
+ "connector": null,
+ "updates": [
+  {
+   "kind": "poll",
+   "origin": "inferred",
+   "minutes": 15
+  },
+  {
+   "kind": "clock",
+   "origin": "inferred",
+   "every": 60
+  }
+ ]
+}

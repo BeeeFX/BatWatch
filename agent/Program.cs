@@ -1,0 +1,92 @@
+using System;
+using System.ComponentModel;
+using System.Diagnostics;
+using System.Security.Principal;
+using System.ServiceProcess;
+using System.Threading;
+using System.Web.Script.Serialization;
+using System.Windows.Forms;
+
+namespace PowerTracker
+{
+    internal static class Program
+    {
+        [STAThread]
+        private static int Main(string[] args)
+        {
+            switch (args.Length > 0 ? args[0] : "")
+            {
+                case "service": ServiceBase.Run(new TrackerService()); return 0;
+                case "update": return Update();                  // the scheduled task
+                case "probe": Probe(); return 0;                 // print what this PC can measure
+                case "run": return RunHere(args);                // run <config.json> <seconds> [shutdown|sleep]: tests, with no service
+                case "tray": Application.EnableVisualStyles(); TrayIcon.Run(); return 0; // the icon alone, from any folder
+                case "fetch": return Fetch(args[1], args[2]);    // fetch <releases url> <version>: tests the download and its checks
+                case "":                                         // the installed copy is the tray icon; any other one is the installer
+                    Application.EnableVisualStyles();
+                    if (string.Equals(Application.ExecutablePath, Installer.Exe, StringComparison.OrdinalIgnoreCase) && Installer.IsInstalled && TrayIcon.Run()) return 0;
+                    break;
+            }
+            if (!new WindowsPrincipal(WindowsIdentity.GetCurrent()).IsInRole(WindowsBuiltInRole.Administrator))
+            {
+                try { Process.Start(new ProcessStartInfo(Process.GetCurrentProcess().MainModule.FileName, "setup") { Verb = "runas", UseShellExecute = true }); }
+                catch (Win32Exception) { } // the person said no
+                return 0;
+            }
+            Application.EnableVisualStyles();
+            Application.Run(new SetupForm());
+            return 0;
+        }
+
+        private static int Update()
+        {
+            try { Updater.Run(asked: false); return 0; }
+            catch (Exception e) // no network, no release yet: the next run is in a few hours
+            {
+                Console.WriteLine(e.GetBaseException().Message);
+                return 1;
+            }
+        }
+
+        private static int Fetch(string releases, string than)
+        {
+            try
+            {
+                var found = Updater.Fetch(Version.Parse(than), releases);
+                Console.WriteLine(found == null ? "a jour" : "version " + found.Value.version + ", " + found.Value.exe.Length + " octets, signature valide");
+                return 0;
+            }
+            catch (Exception e) { Console.WriteLine("refus : " + e.GetBaseException().Message); return 1; }
+        }
+
+        private static void Probe()
+        {
+            var cpu = new CpuMeter();
+            var net = new NetMeter();
+            for (var i = 0; i < 6; i++) { net.Sample(); Thread.Sleep(200); }
+            Console.WriteLine(new JavaScriptSerializer().Serialize(new
+            {
+                onSince = PowerHistory.OnSince().ToLocalTime().ToString("s"),
+                cpu = cpu.Read(),
+                ram = Machine.Memory().usedPercent,
+                gpu = Gpu.Read(false),
+                gpuWithoutNvidia = Gpu.Read(true),
+                disks = Machine.Disks(),
+                net = net.Read(),
+            }));
+        }
+
+        private static int RunHere(string[] args)
+        {
+            var config = Config.Load(args[1]);
+            if (config == null) return 2;
+            using (var t = new Tracker(config, s => Console.WriteLine(s.Line)))
+            {
+                t.Start();
+                Thread.Sleep(int.Parse(args[2]) * 1000);
+                if (args.Length > 3) t.GoingDown(args[3] == "shutdown");
+            }
+            return 0;
+        }
+    }
+}
