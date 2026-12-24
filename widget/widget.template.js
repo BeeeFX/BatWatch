@@ -115,7 +115,7 @@ widget = {
       : touch({}, grid(1, H, w, n === 2 ? brief : (c, p, pw, ph) => slim(c, p, pw, ph))));
     if (f === "medium") return VStack(root, touch({}, n === 1 ? HStack({ spacing: 12, ...FULL }, VStack({ align: "leading", spacing: 0, ...FULL }, top, gap(), hero(ctx, pc, 28), gap(), second(ping, 15, { padding: { leading: 4, bottom: 4 }, ...LEFT })),
         pc.state === "on" ? tiles(pc, 160, H) : VStack({ spacing: GAP }, cut(ctx, pc, 180), plate(180, H - 68, second(hoursOn(pc) + " h allumé sur 24", 13, LEFT), gap(), strip(pc, 156))))
-      : n === 2 ? grid(2, H, w, half) : n === 3 ? grid(3, H, w, column) : grid(n > 4 ? 3 : 2, H, w, n > 4 ? mini : (c, p, pw, ph) => brief(c, p, pw, ph, "CPU " + p.cpu + "%  RAM " + p.ram + "%"))));
+      : n === 2 ? grid(2, H, w, half) : n === 3 ? grid(3, H, w, column) : grid(n > 4 ? 3 : 2, H, w, n > 4 ? mini : (c, p, pw, ph) => brief(c, p, pw, ph, loads(p).slice(0, 2).map(([label, value]) => label + " " + value + "%").join("  ") || of(p).word))));
     if (n === 1) {
       const c = f === "extraWide" ? (w - 16) / 2 : w, before = pc.state === "on" ? [disks(pc, c), cut(ctx, pc, c)] : [f === "extraWide" ? cut(ctx, pc, c) : null, second("Avant la coupure", 13, { padding: { leading: 4 }, ...LEFT }), tiles(pc, c, 126)];
       if (f === "extraWide") return HStack({ ...root, spacing: 16, align: "top" }, alone(ctx, pc, c, null), VStack({ align: "trailing", spacing: GAP, width: c }, refresh, before));
@@ -137,7 +137,7 @@ widget = {
         return VStack({ align: "leading", spacing: 0, ...LEFT }, Text(on.length + " sur " + pcs.length + " allumés", { ...o, weight: "semibold" }), on.length ? Text("On : " + names(on), { ...o, minScale: 0.5 }) : null, off.length ? Text("Off : " + names(off), { ...o, minScale: 0.5 }) : null); }
       return VStack({ align: "leading", spacing: 0, ...LEFT }, Text(pcs[0] ? say(pcs[0]) : "Mes PC", { ...o, weight: "semibold" }),
         pcs.length > 1 ? pcs.slice(1, 3).map(p => Text(say(p), o)) : Text(pcs[0] ? "depuis " + when(ctx, pcs[0].since, "") : "Aucun PC installé", o),
-        pcs.length === 1 && pcs[0].state === "on" ? Text("CPU " + (pcs[0].cpu ?? 0) + " % · RAM " + (pcs[0].ram ?? 0) + " %", o) : null); },
+        pcs.length === 1 && pcs[0].state === "on" ? Text(loads(pcs[0]).slice(0, 2).map(([label, value]) => label + " " + value + " %").join(" · ") || "En ligne", o) : null); },
     inline: ctx => { const pcs = pcsOf(ctx), on = pcs.filter(p => p.state === "on").length;
       return Text(!pcs.length ? "Aucun PC installé" : pcs.length > 1 ? on + " PC sur " + pcs.length + " allumés" : "PC " + of(pcs[0]).word.toLowerCase()); },
   },

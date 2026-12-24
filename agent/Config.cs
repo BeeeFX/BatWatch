@@ -10,6 +10,14 @@ namespace BatWatch
         public string Relay { get; set; }
         public string Key { get; set; }
         public string Name { get; set; }
+        public bool WithWindows { get; set; } = true;
+
+        // What this PC sends besides its name and since when it is on.
+        public bool SendCpu { get; set; } = true;
+        public bool SendRam { get; set; } = true;
+        public bool SendGpu { get; set; } = true;
+        public bool SendDisks { get; set; } = true;
+        public bool SendNet { get; set; } = true;
 
         public static readonly string Folder = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "BatWatch");

@@ -45,20 +45,20 @@ namespace BatWatch
             var net = new NetMeter();
             GpuReading gpu = null;
             long nextReport = 0, nextGpu = 0;
-            for (var i = 0; i < 3; i++) net.Sample(); // enough for a first report right after the start
+            for (var i = 0; i < 3 && config.SendNet; i++) net.Sample(); // enough for a first report right after the start
             do
             {
                 try
                 {
                     var now = PowerHistory.AwakeMs();
-                    if (resumed) { resumed = false; net.Reset(); net.Sample(); nextReport = nextGpu = 0; }
+                    if (resumed) { resumed = false; net.Reset(); nextReport = nextGpu = 0; }
                     // Said "going down" but still here 2 minutes later: it did not happen, so go on.
                     var down = Interlocked.Read(ref goingDownAt);
                     if (down >= 0 && now - down > 120000) { Interlocked.Exchange(ref goingDownAt, -1); down = -1; }
                     if (down >= 0) continue;
 
-                    net.Sample();
-                    if (now >= nextGpu) { gpu = Gpu.Read(OnBattery()); nextGpu = now + ReportMs / 2; }
+                    if (config.SendNet) net.Sample();
+                    if (config.SendGpu && now >= nextGpu) { gpu = Gpu.Read(OnBattery()); nextGpu = now + ReportMs / 2; }
                     if (now >= nextReport) nextReport = now + Report(cpu, net, gpu) - TickMs / 2;
                 }
                 catch (Exception e) { Say("Erreur : " + e.Message); } // one bad reading must not end the service
@@ -75,12 +75,12 @@ namespace BatWatch
             {
                 name = config.Name,
                 onForSec = (long)Math.Max(0, (DateTime.UtcNow - onSince).TotalSeconds),
-                cpu = last.cpu,
-                ram,
-                ramTotalGb = Math.Round(ramTotal),
-                gpu,
-                disks = Machine.Disks(),
-                net = net.Read(),
+                cpu = config.SendCpu ? last.cpu : (double?)null,
+                ram = config.SendRam ? ram : (double?)null,
+                ramTotalGb = config.SendRam ? Math.Round(ramTotal) : (double?)null,
+                gpu = config.SendGpu ? gpu : null,
+                disks = config.SendDisks ? Machine.Disks() : new object[0],
+                net = config.SendNet ? net.Read() : null,
             };
             lock (sending)
             {

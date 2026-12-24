@@ -1,0 +1,22 @@
+name: Test
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rules of the relay
+        working-directory: relay
+        run: node --test
+      - name: Install, use, update and remove the real MSI
+        shell: pwsh
+        run: ./test/e2e.ps1
+      - name: Logs
+        if: failure()
+        shell: pwsh
+        run: Get-ChildItem $env:RUNNER_TEMP -Filter *.log | ForEach-Object { "=== $($_.Name)"; Get-Content $_ -Tail 60 }

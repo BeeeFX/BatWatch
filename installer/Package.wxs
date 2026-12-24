@@ -1,0 +1,48 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs" xmlns:util="http://wixtoolset.org/schemas/v4/wxs/util">
+  <!-- Everything that BatWatch puts on a PC is listed here, and Windows Installer takes all of it away again. -->
+  <Package Name="BatWatch" Manufacturer="BeeeFX" Version="$(Version)" UpgradeCode="5B3C7C0E-6A53-4E0B-9C39-3B0C1D7A52F4" Scope="perMachine" Language="1036" Codepage="1252">
+    <SummaryInformation Description="BatWatch" />
+    <MajorUpgrade DowngradeErrorMessage="Une version plus récente de BatWatch est déjà installée." />
+    <MediaTemplate EmbedCab="yes" />
+    <Icon Id="AppIcon" SourceFile="..\agent\app.ico" />
+    <Property Id="ARPPRODUCTICON" Value="AppIcon" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/BeeeFX/BatWatch" />
+    <Property Id="ARPNOMODIFY" Value="1" />
+
+    <Feature Id="Main">
+      <Component Directory="INSTALLFOLDER">
+        <File Id="App" Source="$(AppExe)" Name="BatWatch.exe" KeyPath="yes">
+          <!-- In the Start menu, so Windows Search finds it. Not advertised: it opens the program and never a repair. -->
+          <Shortcut Id="StartMenu" Name="BatWatch" Description="Réglages de BatWatch" Directory="ProgramMenuFolder" Arguments="setup" Icon="AppIcon" WorkingDirectory="INSTALLFOLDER" />
+        </File>
+        <!-- LocalService: a service that talks to the internet needs no power over the PC. -->
+        <ServiceInstall Name="BatWatch" DisplayName="BatWatch" Description="Envoie l'état de ce PC (allumé, charge, connexion) à ton relais BatWatch."
+                        Type="ownProcess" Start="auto" ErrorControl="normal" Account="NT AUTHORITY\LocalService" Arguments="service">
+          <util:ServiceConfig FirstFailureActionType="restart" SecondFailureActionType="restart" ThirdFailureActionType="restart" RestartServiceDelayInSeconds="60" ResetPeriodInDays="1" />
+        </ServiceInstall>
+        <ServiceControl Name="BatWatch" Start="install" Stop="both" Remove="uninstall" Wait="yes" />
+      </Component>
+      <!-- The icon by the clock. Windows lists it under Settings, Apps, Startup, where it can be turned off. -->
+      <Component Directory="INSTALLFOLDER">
+        <RegistryValue Root="HKLM" Key="SOFTWARE\Microsoft\Windows\CurrentVersion\Run" Name="BatWatch" Type="string" Value="&quot;[INSTALLFOLDER]BatWatch.exe&quot; logon" KeyPath="yes" />
+      </Component>
+    </Feature>
+
+    <!-- At the end: link this PC to a relay, or bring the icon back after an update. With the rights of the person, not ours. -->
+    <CustomAction Id="OpenApp" FileRef="App" ExeCommand="" Return="asyncNoWait" />
+    <!-- An update installs the service anew, so a choice against starting with Windows is set again. -->
+    <CustomAction Id="KeepChoices" FileRef="App" ExeCommand="keep-choices" Execute="deferred" Impersonate="no" Return="ignore" />
+    <!-- Before the program goes: take this PC off the widget, and delete its settings. -->
+    <CustomAction Id="ForgetPc" FileRef="App" ExeCommand="forget" Execute="deferred" Impersonate="no" Return="ignore" />
+    <InstallExecuteSequence>
+      <Custom Action="OpenApp" After="InstallFinalize" Condition="UILevel &gt; 2 AND NOT REMOVE" />
+      <Custom Action="KeepChoices" After="InstallServices" Condition="NOT REMOVE" />
+      <Custom Action="ForgetPc" After="StopServices" Condition="REMOVE=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
+    </InstallExecuteSequence>
+
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="INSTALLFOLDER" Name="BatWatch" />
+    </StandardDirectory>
+    <StandardDirectory Id="ProgramMenuFolder" />
+  </Package>
+</Wix>

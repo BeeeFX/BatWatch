@@ -22,7 +22,7 @@ namespace BatWatch
         protected override void OnStart(string[] args)
         {
             var config = Config.Load();
-            if (config == null) { ExitCode = 2; Stop(); return; }
+            if (config == null) return; // installed, but not linked to a relay yet: Pairing restarts us
             tracker = new Tracker(config, s => s.Save());
             tracker.Start();
         }

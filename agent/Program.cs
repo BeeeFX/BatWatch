@@ -14,30 +14,50 @@ namespace BatWatch
         [STAThread]
         private static int Main(string[] args)
         {
+            Application.EnableVisualStyles();
             switch (args.Length > 0 ? args[0] : "")
             {
                 case "service": ServiceBase.Run(new TrackerService()); return 0;
-                case "update": return Update();                  // the scheduled task
+                case "forget": Pairing.Forget(); return 0;       // the MSI, on an uninstall
                 case "probe": Probe(); return 0;                 // print what this PC can measure
                 case "run": return RunHere(args);                // run <config.json> <seconds> [shutdown|sleep]: tests, with no service
-                case "tray": Application.EnableVisualStyles(); TrayIcon.Run(); return 0; // the icon alone, from any folder
+                case "tray": TrayIcon.Run(); return 0; // the icon alone, from any folder
                 case "preview": Preview(args[1]); return 0;      // preview <folder>: a picture of each page of the installer
-                case "claim": Console.WriteLine(Installer.Claim(args[1])); return 0; // claim <relay url>: tests
+                case "pair": Pairing.Save(args[1], args[2]); return 0;                 // pair <name> <install code>: with no window, for tests and scripts
+                case "claim": Console.WriteLine(Pairing.Claim(args[1])); return 0; // claim <relay url>: tests
                 case "icon": Icons(args[1]); return 0;           // icon <folder>: the pictures for app.ico and the 3 states
                 case "fetch": return Fetch(args[1], args[2]);    // fetch <releases url> <version>: tests the download and its checks
-                case "":                                         // the installed copy is the tray icon; any other one is the installer
-                    Application.EnableVisualStyles();
-                    if (string.Equals(Application.ExecutablePath, Installer.Exe, StringComparison.OrdinalIgnoreCase) && Installer.IsInstalled && TrayIcon.Run()) return 0;
-                    break;
+                case "keep-choices": if (Config.Load()?.WithWindows == false) StartMode.WithWindows = false; return 0; // the MSI, after an update
+                case "logon": if (Pairing.IsPaired && StartMode.WithWindows) TrayIcon.Run(); return 0;
+                case "setup": return Setup();                    // the Start menu
             }
-            if (!new WindowsPrincipal(WindowsIdentity.GetCurrent()).IsInRole(WindowsBuiltInRole.Administrator))
+            // At the end of the MSI.
+            if (!Pairing.IsPaired) return Setup();
+            TrayIcon.Run();
+            return 0;
+        }
+
+        /// <summary>The window writes settings for the whole PC, so it runs as administrator. This process waits for it.</summary>
+        private static int Setup()
+        {
+            if (new WindowsPrincipal(WindowsIdentity.GetCurrent()).IsInRole(WindowsBuiltInRole.Administrator))
             {
-                try { Process.Start(new ProcessStartInfo(Process.GetCurrentProcess().MainModule.FileName, "setup") { Verb = "runas", UseShellExecute = true }); }
-                catch (Win32Exception) { } // the person said no
-                return 0;
+                var form = new SetupForm();
+                Application.Run(form);
+                return form.Result;
             }
-            Application.EnableVisualStyles();
-            Application.Run(new SetupForm());
+            try
+            {
+                using (var p = Process.Start(new ProcessStartInfo(Application.ExecutablePath, "setup") { Verb = "runas", UseShellExecute = true }))
+                {
+                    p?.WaitForExit();
+                    // Asked for there, done here: what the update opens must not get the administrator rights of that window.
+                    if (p?.ExitCode == SetupForm.WantsUpdate) Updater.Open(Updater.Download(Updater.Find(Updater.Current)));
+                    else if (Pairing.IsPaired) TrayIcon.Run(); // at once if there is one
+                }
+            }
+            catch (Win32Exception) { } // the person said no
+            catch (Exception e) { MessageBox.Show(e.GetBaseException().Message, "BatWatch", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
             return 0;
         }
 
@@ -52,7 +72,6 @@ namespace BatWatch
 
         private static void Preview(string folder)
         {
-            Application.EnableVisualStyles();
             Codes.Sample = new Codes { Install = "https://relais.example/#code", View = "https://relais.example/s/vue" };
             foreach (SetupForm.Page page in Enum.GetValues(typeof(SetupForm.Page)))
                 using (var form = new SetupForm(page) { StartPosition = FormStartPosition.Manual, Location = new System.Drawing.Point(-3000, 0), ShowInTaskbar = false })
@@ -67,22 +86,12 @@ namespace BatWatch
                 }
         }
 
-        private static int Update()
-        {
-            try { Updater.Run(asked: false); return 0; }
-            catch (Exception e) // no network, no release yet: the next run is in a few hours
-            {
-                Console.WriteLine(e.GetBaseException().Message);
-                return 1;
-            }
-        }
-
         private static int Fetch(string releases, string than)
         {
             try
             {
-                var found = Updater.Fetch(Version.Parse(than), releases);
-                Console.WriteLine(found == null ? "a jour" : "version " + found.Value.version + ", " + found.Value.exe.Length + " octets, signature valide");
+                var found = Updater.Find(Version.Parse(than), releases);
+                Console.WriteLine(found == null ? "a jour" : "version " + found.Version + ", " + new System.IO.FileInfo(Updater.Download(found, releases)).Length + " octets, signature valide");
                 return 0;
             }
             catch (Exception e) { Console.WriteLine("refus : " + e.GetBaseException().Message); return 1; }

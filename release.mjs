@@ -1,10 +1,10 @@
-// Makes a new version of the agent and puts it on GitHub Releases, where every installed PC finds it.
+// Makes a new version of BatWatch, as an MSI, and puts it on GitHub Releases, where every installed PC finds it.
 //   node release.mjs            build and sign into dist/
 //   node release.mjs --publish  the same, then create the GitHub release (needs `gh`)
 // The version comes from agent/BatWatch.csproj. Raise it first.
 import { execFileSync } from "node:child_process";
 import { createHash, createPublicKey, generateKeyPairSync, sign } from "node:crypto";
-import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -33,14 +33,14 @@ writeFileSync(publicFile, `namespace BatWatch
 
 const version = readFileSync(at("agent", "BatWatch.csproj"), "utf8").match(/<Version>(\d+\.\d+\.\d+)<\/Version>/)[1];
 run("dotnet", "build", "agent", "-c", "Release", "-o", "agent/bin/out", "--nologo", "-v", "q");
+run("dotnet", "build", "installer", "-c", "Release", "-o", "installer/bin/out", "--nologo", "-v", "q",
+  `-p:AppVersion=${version}`, `-p:AppExe=${at("agent", "bin", "out", "BatWatch.exe")}`);
 mkdirSync(at("dist"), { recursive: true });
-// Windows lets a running exe be renamed, not overwritten.
-const setup = at("dist", "BatWatch-Setup.exe"); // the installer and the program are the same file
-if (existsSync(setup)) renameSync(setup, at("agent", "bin", `before-${Date.now()}.exe`));
-copyFileSync(at("agent", "bin", "out", "BatWatch.exe"), setup);
+const setup = at("dist", "BatWatch-Setup.msi");
+copyFileSync(at("installer", "bin", "out", "BatWatch-Setup.msi"), setup);
 const sha256 = createHash("sha256").update(readFileSync(setup)).digest("hex");
 const signature = sign("sha256", Buffer.from(`BatWatch ${version} ${sha256}`), key).toString("base64");
 writeFileSync(at("dist", "update.json"), JSON.stringify({ version, sha256, signature }, null, 2) + "\n");
-console.log(`Version ${version}: dist/BatWatch-Setup.exe`);
+console.log(`Version ${version}: dist/BatWatch-Setup.msi`);
 if (process.argv.includes("--publish"))
-  run("gh", "release", "create", "v" + version, "dist/BatWatch-Setup.exe", "dist/update.json", "--title", "BatWatch " + version, "--generate-notes");
+  run("gh", "release", "create", "v" + version, "dist/BatWatch-Setup.msi", "dist/update.json", "--title", "BatWatch " + version, "--generate-notes");

@@ -6,10 +6,10 @@ using System.Windows.Forms;
 
 namespace BatWatch
 {
-    /// <summary>The installer, and the settings once installed: one window, one page at a time.</summary>
+    /// <summary>Links this PC to a relay, and changes its settings later: one window, one page at a time.</summary>
     public sealed class SetupForm : Form
     {
-        public enum Page { Start, Relay, Welcome, Working, Done, Manage, Removed }
+        public enum Page { Start, Relay, Welcome, Working, Done, Manage }
 
         private const string Help = "https://github.com/BeeeFX/BatWatch#ajouter-un-pc";
         private const string Deploy = "https://deploy.workers.cloudflare.com/?url=https://github.com/BeeeFX/BatWatch/tree/main/relay";
@@ -20,17 +20,22 @@ namespace BatWatch
         private readonly TextBox name = new TextBox { MaxLength = 32, Dock = DockStyle.Fill };
         private readonly TextBox code = new TextBox { Dock = DockStyle.Fill, UseSystemPasswordChar = true };
         private readonly TextBox address = new TextBox { Dock = DockStyle.Fill };
-        private readonly CheckBox showIcon = new CheckBox { Text = "Afficher l'icône près de l'horloge", AutoSize = true, Checked = true, Margin = new Padding(0, 12, 0, 0) };
         private readonly Label message = new Label { AutoSize = true, Margin = new Padding(0, 12, 0, 0), ForeColor = Color.Firebrick };
         private readonly Label live = new Label { AutoSize = true, Margin = new Padding(0, 6, 0, 0), ForeColor = Quiet };
         private readonly Timer timer = new Timer { Interval = 1000 };
+        private readonly CheckBox withWindows = Check("Lancer BatWatch avec Windows"), cpu = Check("CPU"), ram = Check("RAM"), gpu = Check("GPU"), disks = Check("Disques"), net = Check("Connexion");
+        private Updater.Release found;
         private Page page;
 
-        public SetupForm() : this(Installer.IsInstalled || Legacy.IsInstalled ? Page.Manage : Page.Start) { }
+        /// <summary>The exit code that asks the process without administrator rights to install the update.</summary>
+        public const int WantsUpdate = 10;
+        public int Result { get; private set; }
+
+        public SetupForm() : this(CurrentConfig != null ? Page.Manage : Page.Start) { }
 
         public SetupForm(Page first)
         {
-            Text = "Installation de BatWatch";
+            Text = "BatWatch";
             Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
             Font = new Font("Segoe UI", 10f);
             AutoScaleDimensions = new SizeF(96, 96);
@@ -38,22 +43,24 @@ namespace BatWatch
             FormBorderStyle = FormBorderStyle.FixedDialog;
             MaximizeBox = false;
             StartPosition = FormStartPosition.CenterScreen;
-            ClientSize = new Size(560, 520);
+            ClientSize = new Size(560, 610);
             BackColor = Color.White;
 
             Controls.Add(body);
             Controls.Add(footer);
             Controls.Add(Header());
             name.Text = CurrentConfig?.Name ?? Environment.MachineName;
-            showIcon.Checked = !Installer.IsInstalled || Installer.ShowsIcon || Status.Load() == null; // before 1.1 there was no icon
+            var now = CurrentConfig ?? new Config();
+            withWindows.Checked = now.WithWindows;
+            cpu.Checked = now.SendCpu; ram.Checked = now.SendRam; gpu.Checked = now.SendGpu; disks.Checked = now.SendDisks; net.Checked = now.SendNet;
+            if (first == Page.Manage && Config.Load() != null) Pairing.StartIfStopped();
             timer.Tick += (s, e) => ShowLive();
             timer.Start();
-            FormClosing += (s, e) => e.Cancel = page == Page.Working; // half an installation helps nobody
-            FormClosed += (s, e) => Installer.RemoveFolderLater();
+            FormClosing += (s, e) => e.Cancel = page == Page.Working; // half a change helps nobody
             Show(first);
         }
 
-        private static Config CurrentConfig => Config.Load() ?? Legacy.LoadConfig();
+        private static Config CurrentConfig => Config.Load() ?? Pairing.Previous;
 
         private Control Header()
         {
@@ -93,19 +100,18 @@ namespace BatWatch
                     Add(Title("3.  Donne un nom à ce PC"));
                     Add(name);
                     Add(message);
-                    AcceptButton = Command("Installer", true, InstallFirst);
+                    AcceptButton = Command("Relier ce PC", true, InstallFirst);
                     Command("Retour", false, () => Show(Page.Start));
                     break;
                 case Page.Welcome:
-                    Add(Paragraph("Un petit service enverra l'état de ce PC à ton relais chaque minute. Il démarre avec Windows et se met à jour tout seul."));
+                    Add(Paragraph("Un petit service enverra l'état de ce PC à ton relais chaque minute. Il démarre avec Windows."));
                     Add(Caption("Nom de ce PC sur le widget"));
                     Add(name);
                     Add(Caption("Code d'installation"));
                     Add(CodeRow());
                     Add(Link("Où trouver ce code ?", Help));
-                    Add(showIcon);
                     Add(message);
-                    AcceptButton = Command("Installer", true, Install);
+                    AcceptButton = Command("Relier ce PC", true, Install);
                     Command("Retour", false, () => Show(Page.Start));
                     TakeCodeFromClipboard(quiet: true);
                     break;
@@ -114,30 +120,28 @@ namespace BatWatch
                     Add(new ProgressBar { Style = ProgressBarStyle.Marquee, Anchor = AnchorStyles.Left | AnchorStyles.Right, Height = 8, Margin = new Padding(0, 16, 0, 0) });
                     break;
                 case Page.Done:
-                    Add(Title("C'est installé", Good));
+                    Add(Title("C'est prêt", Good));
                     Add(Paragraph("Ce PC apparaîtra sur ton widget sous le nom « " + name.Text.Trim() + " ». Touche le widget pour l'actualiser."));
                     Add(live);
                     AddCodes(widget: true);
                     AcceptButton = Command("Terminer", true, () => Close());
                     break;
                 case Page.Manage:
-                    Add(Title("BatWatch " + Updater.Current.ToString(3) + (IsInstalledCopy ? "" : Installer.IsInstalled ? " : prêt à remplacer la version installée" : " : prêt à remplacer PowerTracker")));
+                    Add(Title(Config.Load() != null ? "BatWatch " + Updater.Current.ToString(3) : "Reprendre les réglages de PowerTracker"));
                     Add(live);
                     Add(Caption("Nom de ce PC sur le widget"));
                     Add(name);
-                    Add(Caption("Nouveau code d'installation (vide : garder le relais actuel)"));
+                    Add(Caption("Ce que ce PC envoie, en plus de son nom et de son état"));
+                    Add(Row(cpu, ram, gpu, disks, net));
+                    Add(withWindows);
+                    Add(Paragraph("Sans ça, ce PC restera « Injoignable » après un redémarrage, jusqu'à ce que tu ouvres BatWatch."));
+                    Add(Caption("Changer de relais (vide : garder l'actuel)"));
                     Add(CodeRow());
-                    Add(showIcon);
                     AddCodes(widget: false);
                     Add(message);
-                    AcceptButton = Command(IsInstalledCopy ? "Enregistrer" : "Mettre à jour", true, Install);
-                    if (IsInstalledCopy) Command("Chercher une mise à jour", false, Update);
-                    if (Installer.IsInstalled) Command("Désinstaller", false, Uninstall);
-                    break;
-                case Page.Removed:
-                    Add(Title("BatWatch est retiré"));
-                    Add(Paragraph("Ce PC a disparu du widget, avec son historique."));
-                    AcceptButton = Command("Fermer", true, () => Close());
+                    AcceptButton = Command(Config.Load() != null ? "Enregistrer" : "Reprendre", true, Install);
+                    Command("Fermer", false, () => Close());
+                    Command(found == null ? "Chercher une mise à jour" : "Installer la version " + found.Version, false, Update);
                     break;
             }
             Add(new Panel { Size = new Size(1, 1), Margin = new Padding(0) }); // the last row takes the room that is left
@@ -145,13 +149,11 @@ namespace BatWatch
             ResumeLayout(true);
         }
 
-        private static bool IsInstalledCopy => string.Equals(Application.ExecutablePath, Installer.Exe, StringComparison.OrdinalIgnoreCase);
-
         private void ShowLive()
         {
             if (page != Page.Done && page != Page.Manage) return;
             var s = Status.Load();
-            live.Text = s != null ? s.Line : Installer.IsInstalled || page == Page.Done ? "En attente du service…" : "Le nom et le relais de ce PC sont gardés.";
+            live.Text = s != null ? s.Line : Config.Load() != null || page == Page.Done ? "En attente du service…" : "Le nom et le relais de ce PC sont gardés.";
             live.ForeColor = s != null && s.ok && s.IsFresh ? Good : Quiet;
         }
 
@@ -162,8 +164,16 @@ namespace BatWatch
             var typed = code.Text.Trim();
             if (pc.Length == 0) { message.Text = "Donne un nom à ce PC."; return; }
             if (typed.Length == 0 && CurrentConfig == null) { message.Text = "Colle ton code d'installation."; return; }
-            var icon = showIcon.Checked;
-            if (await Work(() => Installer.Install(pc, typed.Length == 0 ? null : typed, icon))) { code.Clear(); Show(Page.Done); }
+            var settingsOnly = typed.Length == 0 && Config.Load() != null;
+            // Read here: the work runs beside the window.
+            var (a, b, c, d, e, w) = (cpu.Checked, ram.Checked, gpu.Checked, disks.Checked, net.Checked, withWindows.Checked);
+            Action<Config> choose = x => { x.SendCpu = a; x.SendRam = b; x.SendGpu = c; x.SendDisks = d; x.SendNet = e; x.WithWindows = w; };
+            if (await Work(() => Pairing.Save(pc, typed.Length == 0 ? null : typed, choose)))
+            {
+                code.Clear();
+                Show(settingsOnly ? Page.Manage : Page.Done);
+                if (settingsOnly) { message.ForeColor = Good; message.Text = "C'est enregistré."; }
+            }
         }
 
         private async void InstallFirst()
@@ -173,7 +183,7 @@ namespace BatWatch
             if (!Config.TryParseRelay(address.Text, out var relay)) { message.Text = "Colle l'adresse de ton relais. Elle commence par https://"; return; }
             if (pc.Length == 0) { message.Text = "Donne un nom à ce PC."; return; }
             string claimed = null;
-            if (await Work(() => { claimed = Installer.Claim(relay); Installer.Install(pc, claimed, true); })) { Show(Page.Done); return; }
+            if (await Work(() => { claimed = Pairing.Claim(relay); Pairing.Save(pc, claimed); })) { Show(Page.Done); return; }
             if (claimed == null) return;
             // The relay is ours now, but the rest failed. Its code must not be lost: go on with it.
             var why = message.Text;
@@ -182,16 +192,13 @@ namespace BatWatch
             message.Text = why;
         }
 
-        private async void Uninstall()
-        {
-            if (MessageBox.Show(this, "Retirer BatWatch de ce PC ? Il disparaîtra aussi du widget, avec son historique.", Text, MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK) return;
-            if (await Work(Installer.Uninstall)) Show(Page.Removed);
-        }
-
         private new async void Update()
         {
-            var result = "";
-            if (await Work(() => result = Updater.Run(asked: true))) { Show(Page.Manage); message.ForeColor = Good; message.Text = result; }
+            if (found != null) { Result = WantsUpdate; Close(); return; }
+            if (!await Work(() => found = Updater.Find(Updater.Current))) return;
+            Show(Page.Manage);
+            message.ForeColor = Good;
+            message.Text = found == null ? "BatWatch est à jour." : "La version " + found.Version + " est disponible.";
         }
 
         /// <summary>Does the work on its own page. On a problem it comes back and says why.</summary>
@@ -251,6 +258,15 @@ namespace BatWatch
         private Label Title(string text, Color? color = null) => new Label { Text = text, AutoSize = true, MaximumSize = Wide, Font = new Font("Segoe UI Semibold", 13f), ForeColor = color ?? Color.Black, Margin = new Padding(0, 4, 0, 0) };
         private Label Paragraph(string text) => new Label { Text = text, AutoSize = true, MaximumSize = Wide, ForeColor = Quiet, Margin = new Padding(0, 4, 0, 0) };
         private static Label Caption(string text) => new Label { Text = text, AutoSize = true, Margin = new Padding(0, 14, 0, 4) };
+
+        private static CheckBox Check(string text) => new CheckBox { Text = text, AutoSize = true, Checked = true, Margin = new Padding(0, 2, 14, 0) };
+
+        private static Control Row(params Control[] items)
+        {
+            var row = new FlowLayoutPanel { AutoSize = true, Margin = new Padding(0) };
+            row.Controls.AddRange(items);
+            return row;
+        }
 
         private Control CodeRow() => Row(code, "Coller", () => TakeCodeFromClipboard(quiet: false));
 
